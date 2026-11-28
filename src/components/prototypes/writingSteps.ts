@@ -170,16 +170,17 @@ type Beat = {
 };
 const tour: Beat[] = [
   {
+    features: ["start with blank page"],
     note: "the writer opens a blank page with no plot in mind.",
   },
   {
-    features: ["one question at a time", "document type choices"],
+    features: ["highest leverage question (HLQ)"],
     enter: ".blank-sheet",
     changes: { visible: true },
     note: "the writer picks “story” to get a premise to react to.",
   },
   {
-    features: ["generate a premise"],
+    features: ["generation + next HLQ"],
     action: "kind/story",
     exit: ".blank-sheet",
     generated: ".premise-row",
@@ -187,7 +188,7 @@ const tour: Beat[] = [
     note: "the writer scrolls through the genres and chooses “ghost story” to try a supernatural premise.",
   },
   {
-    features: ["shape the premise by genre"],
+    features: ["regeneration + next HLQ"],
     action: "lens/1",
     generated: ".premise-row",
     saveVersion: { branch: "outline", choice: 1 },
@@ -195,12 +196,12 @@ const tour: Beat[] = [
     note: "the writer checks what an emotional arc is, then looks up “rise, fall, rise” to see how it might read.",
   },
   {
-    features: ["look up definitions and examples"],
+    features: ["Q&A tooltips w/ definitions + examples"],
     explainArc: true,
     note: "the writer leaves the arc undecided and uses the microphone to ask about nell first.",
   },
   {
-    features: ["redirect a question by voice"],
+    features: ["tune question by voice given selection"],
     action: "redirect",
     changes: { question: "fact" },
     note: "the writer chooses “skeptic” for nell. the editor will keep that choice with her name.",
