@@ -257,7 +257,9 @@ const tour: Beat[] = [
     generated: ".premise-beat",
   },
   {
-    features: ["regeneration + next HLQ"],
+    features: [
+      "regeneration + next HLQ (now that we are changing from story to ghost story here, now is the part where we show the diff + percolate up + percolate down action i think? also to think about: selection stuff beforehand? i.e. perhaps showing selection stuff, then showing changing one sub bullet so we can percolate it up and percolate it down and also show off the diffing?)",
+    ],
     action: "lens/1",
     generated: ".premise-row",
     saveVersion: { branch: "outline", choice: 1 },
