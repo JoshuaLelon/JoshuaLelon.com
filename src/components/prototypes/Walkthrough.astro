@@ -28,6 +28,10 @@ const {
 } = Astro.props;
 const showDemo = Boolean(demo) && slide === undefined;
 const prefix = `prototype-${kind}`;
+const initialSlide = slide ?? 1;
+const activeSection = features?.find(
+  section => initialSlide >= section.first && initialSlide <= section.last
+)?.first;
 ---
 
 <prototype-walkthrough
@@ -115,51 +119,75 @@ const prefix = `prototype-${kind}`;
       hidden={showDemo}
     >
       {
-        prototypePath && features && (
-          <nav class="feature-index" aria-label="feature index">
-            <table>
-              <thead>
-                <tr>
-                  <>
-                    <th scope="col">feature</th>
-                    <th scope="col">slide #</th>
-                  </>
-                </tr>
-              </thead>
-              {features.map(({ section, first, last, features }) => (
-                <tbody>
-                  <tr class="feature-section">
-                    <th scope="rowgroup">{section}</th>
-                    <td>
-                      {first}–{last}
-                    </td>
-                  </tr>
-                  {features.map(({ feature, slide: firstSlide, planned }) => (
-                    <tr>
-                      <th scope="row">{feature}</th>
-                      <td>
-                        {planned ? (
-                          <span class="planned-slide">{firstSlide}</span>
-                        ) : (
-                          <a
-                            href={prototypePath + firstSlide + "/"}
-                            data-feature-slide={firstSlide}
-                            aria-label={feature + ", slide " + firstSlide}
-                            aria-current={
-                              firstSlide === slide ? "step" : undefined
-                            }
-                          >
-                            {firstSlide}
-                          </a>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
+        prototypePath && features?.length ? (
+          <>
+            <div
+              class="section-tabs"
+              role="tablist"
+              aria-label="walkthrough sections"
+            >
+              {features.map(({ section, first, last }) => (
+                <button
+                  type="button"
+                  role="tab"
+                  id={`${prefix}-section-tab-${first}`}
+                  aria-controls={`${prefix}-section-${first}`}
+                  aria-selected={first === activeSection}
+                  tabindex={first === activeSection ? 0 : -1}
+                  title={`slides ${first}–${last}`}
+                  data-section-first={first}
+                  data-section-last={last}
+                >
+                  {section}
+                </button>
               ))}
-            </table>
-          </nav>
-        )
+            </div>
+            <nav class="feature-index" aria-label="feature index">
+              {features.map(({ first, features: rows }) => (
+                <div
+                  role="tabpanel"
+                  id={`${prefix}-section-${first}`}
+                  aria-labelledby={`${prefix}-section-tab-${first}`}
+                  hidden={first !== activeSection}
+                >
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">feature</th>
+                        <th scope="col">slide</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map(({ feature, slide: firstSlide, planned }) => (
+                        <tr>
+                          <th scope="row">{feature}</th>
+                          <td>
+                            {planned ? (
+                              <span class="planned-slide">{firstSlide}</span>
+                            ) : (
+                              <a
+                                href={prototypePath + firstSlide + "/"}
+                                data-feature-slide={firstSlide}
+                                aria-label={feature + ", slide " + firstSlide}
+                                aria-current={
+                                  firstSlide === initialSlide
+                                    ? "step"
+                                    : undefined
+                                }
+                              >
+                                {firstSlide}
+                              </a>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </nav>
+          </>
+        ) : null
       }
       <div class="slide-column">
         <section
@@ -201,59 +229,94 @@ const prefix = `prototype-${kind}`;
   import { walkthrough } from "./walkthrough";
   import { sentenceAbstractionSteps } from "./sentenceAbstractionSteps";
   import { writingSteps } from "./writingSteps";
+  function bindTabs(
+    root: HTMLElement,
+    tabs: HTMLButtonElement[],
+    signal: AbortSignal,
+    onSelect?: (tab: HTMLButtonElement) => void
+  ) {
+    const panels = tabs.map(tab =>
+      root.querySelector<HTMLElement>("#" + tab.getAttribute("aria-controls"))!
+    );
+    const select = (index: number) => {
+      tabs.forEach((tab, i) => {
+        const active = i === index;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        panels[i].hidden = !active;
+      });
+      onSelect?.(tabs[index]);
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(i), { signal });
+      tab.addEventListener(
+        "keydown",
+        event => {
+          const destination = {
+            Home: 0,
+            End: tabs.length - 1,
+            ArrowRight: (i + 1) % tabs.length,
+            ArrowLeft: (i + tabs.length - 1) % tabs.length,
+          }[event.key];
+          if (destination === undefined) return;
+          event.preventDefault();
+          select(destination);
+          tabs[destination].focus();
+        },
+        { signal }
+      );
+    });
+    return select;
+  }
+
   class PrototypeWalkthrough extends HTMLElement {
     private controller?: ReturnType<typeof walkthrough>;
     private events?: AbortController;
     connectedCallback() {
       if (this.events) return;
       this.events = new AbortController();
-      const tabs = [
-        ...this.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+      const { signal } = this.events;
+      const sections = [
+        ...this.querySelectorAll<HTMLButtonElement>("[data-section-first]"),
       ];
-      const walkPanel = this.querySelector<HTMLElement>("[data-walk-panel]")!;
-      const demoPanel = this.querySelector<HTMLElement>("[data-demo-panel]");
-      const select = (tab: HTMLButtonElement) => {
-        tabs.forEach(item => {
-          item.setAttribute("aria-selected", String(item === tab));
-          item.tabIndex = item === tab ? 0 : -1;
-        });
-        walkPanel.hidden = tab.dataset.view !== "walk";
-        if (demoPanel) demoPanel.hidden = !walkPanel.hidden;
-        if (!walkPanel.hidden) {
-          if (this.controller) this.controller.refresh();
-          else this.initialize();
-        }
-        this.updateUrl(walkPanel.hidden ? undefined : this.controller?.slide);
-      };
-      tabs.forEach((tab, index) => {
-        tab.addEventListener("click", () => select(tab), {
-          signal: this.events!.signal,
-        });
-        tab.addEventListener(
-          "keydown",
-          event => {
-            const destination =
-              event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? tabs.length - 1
-                  : event.key === "ArrowRight"
-                    ? (index + 1) % tabs.length
-                    : event.key === "ArrowLeft"
-                      ? (index + tabs.length - 1) % tabs.length
-                      : null;
-            if (destination === null) return;
-            event.preventDefault();
-            select(tabs[destination]);
-            tabs[destination].focus();
-          },
-          { signal: this.events!.signal }
+      const selectSection = bindTabs(this, sections, signal);
+      const followSlide = (slide: number) => {
+        const index = sections.findIndex(
+          tab =>
+            Number(tab.dataset.sectionFirst) <= slide &&
+            slide <= Number(tab.dataset.sectionLast)
         );
+        if (index >= 0) selectSection(index);
+      };
+      const initialize = () => {
+        const slide = Number(this.dataset.slide ?? 1);
+        followSlide(slide);
+        this.controller = walkthrough(
+          this,
+          this.dataset.kind === "one-choice-at-a-time"
+            ? writingSteps(this)
+            : sentenceAbstractionSteps(this),
+          slide,
+          nextSlide => {
+            followSlide(nextSlide);
+            this.updateUrl(nextSlide);
+          }
+        );
+      };
+      const views = [
+        ...this.querySelectorAll<HTMLButtonElement>("[data-view]"),
+      ];
+      bindTabs(this, views, signal, tab => {
+        if (tab.dataset.view === "walk") {
+          if (this.controller) this.controller.refresh();
+          else initialize();
+          this.updateUrl(this.controller?.slide);
+        } else this.updateUrl();
       });
-      if (!walkPanel.hidden) {
+      if (!this.querySelector<HTMLElement>("[data-walk-panel]")!.hidden) {
         if (this.dataset.slide && !location.hash)
           this.scrollIntoView({ block: "start", behavior: "instant" });
-        this.initialize();
+        initialize();
       }
     }
     private updateUrl(slide?: number) {
@@ -263,17 +326,6 @@ const prefix = `prototype-${kind}`;
       url.pathname = slide ? path + slide + "/" : path;
       if (url.href !== location.href)
         history.replaceState(history.state, "", url);
-    }
-    private initialize() {
-      if (this.controller) return;
-      this.controller = walkthrough(
-        this,
-        this.dataset.kind === "one-choice-at-a-time"
-          ? writingSteps(this)
-          : sentenceAbstractionSteps(this),
-        Number(this.dataset.slide ?? 1),
-        slide => this.updateUrl(slide)
-      );
     }
     disconnectedCallback() {
       this.controller?.destroy();
@@ -323,7 +375,34 @@ const prefix = `prototype-${kind}`;
     display: none !important;
   }
   .feature-index {
+    min-width: 0;
     margin-bottom: 1rem;
+  }
+  .section-tabs {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 3px;
+    margin-bottom: 0.65rem;
+    border: 1px solid var(--edge);
+    border-radius: 7px;
+  }
+  .section-tabs button {
+    min-height: 1.75rem;
+    padding: 0.2rem;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--secondary);
+    font-size: 0.8125rem;
+    line-height: 1.2;
+  }
+  .section-tabs [aria-selected="true"] {
+    background: var(--highlight);
+    color: var(--ink);
+    border-color: var(--edge);
   }
   .feature-index table {
     width: 100%;
@@ -344,15 +423,6 @@ const prefix = `prototype-${kind}`;
   }
   .feature-index tbody th {
     font-weight: normal;
-  }
-  .feature-index .feature-section :is(th, td) {
-    padding-top: 0.75rem;
-    border-bottom: 1px solid var(--edge);
-    color: var(--secondary);
-    font-variant-numeric: tabular-nums;
-  }
-  .feature-index tbody:first-of-type .feature-section :is(th, td) {
-    padding-top: 0.4rem;
   }
   .feature-index :is(th, td):last-child {
     text-align: end;
@@ -389,7 +459,7 @@ const prefix = `prototype-${kind}`;
     [data-walk-panel]:has(.feature-index) {
       display: grid;
       grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
-      gap: 1.25rem;
+      column-gap: 1.25rem;
       align-items: start;
     }
     .feature-index {
@@ -401,6 +471,10 @@ const prefix = `prototype-${kind}`;
     gap: 24px;
     border-bottom: 1px solid var(--edge);
     margin-bottom: 24px;
+  }
+  .demo-inner:has(> [data-walk-panel]:not([hidden]) > .section-tabs)
+    > .prototype-tabs {
+    margin-bottom: 0.25rem;
   }
   .prototype-tabs button {
     border: 0;
