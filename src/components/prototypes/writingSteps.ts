@@ -40,6 +40,8 @@ type State = {
   kind?: Kind;
   fact?: 0 | 1;
   outline: BranchState;
+  // The premise's own children: the lines a character fact is read from.
+  premiseLines: BranchState;
   scenes: [BranchState, BranchState, BranchState];
   selected: number;
   versions: Partial<Record<VersionKey, SavedVersions>>;
@@ -53,6 +55,7 @@ type State = {
 const whole = 0;
 const initial = (): State => ({
   outline: "undrafted",
+  premiseLines: "undrafted",
   scenes: ["undrafted", "undrafted", "undrafted"],
   selected: whole,
   versions: {},
@@ -69,6 +72,14 @@ function activeChoice(s: State, key: VersionKey) {
 }
 const version = (s: State) =>
   example(s).versions[activeChoice(s, "outline") ?? 0];
+// The fact lives in the prose: the premise expands until one line reads as it.
+function factBeats(s: State) {
+  if (s.fact === undefined || s.outline === "open") return undefined;
+  return version(s).factBeats?.[example(s).factDecision.answers[s.fact]];
+}
+// Labels never overlap: while the premise's lines are open, its genre waits a level up.
+const premiseLinesOpen = (s: State) =>
+  Boolean(factBeats(s)) && s.premiseLines === "open";
 const genericPremise = {
   story:
     "a village postbox is about to close. the woman collecting its last letter finds her own name on the envelope.",
@@ -204,14 +215,23 @@ const tour: Beat[] = [
     features: ["tune question by voice given selection"],
     action: "redirect",
     changes: { question: "fact" },
-    note: "the writer chooses “skeptic” for nell. the editor will keep that choice with her name.",
+    note: "the writer chooses “skeptic” for nell. instead of tagging her name, the editor will write her doubt into the story.",
   },
   {
-    features: ["attach a character fact to a name"],
+    features: ["read a character fact from the text"],
     action: "fact/0",
-    enter: ".term-annotation",
-    changes: { fact: 0, question: "premise" },
-    note: "with nell’s character set, the writer opens the ghost story dropdown and chooses “mystery” to try the same premise in another genre.",
+    generated: ".premise-beat",
+    exit: ".premise-text, .premise-row .document-labels",
+    changes: { fact: 0, premiseLines: "open", question: "premise" },
+    note: "the premise opens into three bullets. only the middle one describes nell, and the editor reads “skeptic” from it. “ghost story” labels the premise, one level up. the writer zooms out by folding the bullets back into the premise.",
+  },
+  {
+    features: ["zoom out by collapsing"],
+    action: "hide/premise",
+    exit: ".premise-beats",
+    enter: ".premise-text, .premise-row .document-labels",
+    changes: { premiseLines: "closed" },
+    note: "back at the premise, its “ghost story” label returns. the writer opens that dropdown and chooses “mystery” to try the same premise in another genre.",
   },
   {
     features: ["change genre from the draft"],
@@ -225,7 +245,7 @@ const tour: Beat[] = [
     features: ["generate an outline from an arc"],
     action: `arc/${mysteryArc}`,
     generated: ".beat",
-    exit: ".premise-text",
+    exit: ".premise-text, .premise-row .document-labels",
     changes: { outline: "open", question: "viewpoint" },
     note: "the writer folds the three acts to read the premise on its own, then reopens them with the same chevron.",
   },
@@ -707,13 +727,63 @@ function renderDraft(root: HTMLElement, s: State) {
     s,
     "outline"
   );
+  const beats = factBeats(s);
+  const linesOpen = premiseLinesOpen(s);
   if (s.outline === "open") storyBody.append(outlineControl);
-  else {
+  else if (beats && linesOpen) {
+    storyBody.append(branchControl("premise", "open", "premise", s, "outline"));
+    const list = el("ol", "beat-list premise-beats");
+    const answer = e.factDecision.answers[s.fact!];
+    beats.forEach((line, i) => {
+      const item = el("li", "beat premise-beat");
+      const branch = el("div", "beat-branch");
+      const body = el("div", "act-body");
+      const words = el("div", "beat-text");
+      // Each line is a bullet of its own, with room to grow children.
+      words.append(
+        branchControl("line", "undrafted", `premise/${i}`, s),
+        ink(line)
+      );
+      body.append(words);
+      // Only the line that describes the character carries the fact's bracket.
+      if (i === 1) {
+        const scope = el("span", "beat-label");
+        const anchor = el("span", "act-menu-anchor");
+        const fact = taxonomyTrigger(answer, "archetypes");
+        fact.setAttribute(
+          "aria-label",
+          `${e.factSubject}’s ${e.fact} · ${answer}, read from this line`
+        );
+        anchor.append(fact);
+        scope.append(anchor);
+        branch.append(sentenceAnnotation(body, scope));
+      } else {
+        const row = el("div", "sentence-annotation");
+        row.append(body);
+        branch.append(row);
+      }
+      item.append(branch);
+      list.append(item);
+    });
+    storyBody.append(list);
+  } else {
     const summary = el("div", "premise-text");
-    summary.append(outlineControl, ink(sentence));
+    // Folded lines keep a chevron; otherwise the premise can grow an outline.
+    summary.append(
+      beats
+        ? branchControl("premise", "closed", "premise", s, "outline")
+        : outlineControl,
+      ink(sentence)
+    );
     storyBody.append(summary);
   }
-  premise.append(sentenceAnnotation(storyBody, labels));
+  // Labels never overlap: once the premise opens into children, they carry
+  // their own labels and the premise's genre waits until it is folded again.
+  premise.append(
+    linesOpen || s.outline === "open"
+      ? storyBody
+      : sentenceAnnotation(storyBody, labels)
+  );
   tree.append(premise);
   page.append(tree);
 
@@ -807,23 +877,24 @@ function renderDraft(root: HTMLElement, s: State) {
     });
     storyBody.append(list);
   }
-  if (s.fact !== undefined) {
-    // Attach a character fact to the first visible mention at this level.
+  // The premise carries only its genre. A character fact belongs to a line
+  // below it, so it is never pinned to the premise itself.
+  if (s.fact !== undefined && !beats && s.outline === "open") {
+    // Only act i's lead is written from the fact, so only it carries the label.
     const subject = e.factSubject;
     const mention =
       subject &&
-      [...storyBody.querySelectorAll<HTMLElement>(".draft-words")].find(run =>
-        run.textContent.includes(subject)
-      );
+      [
+        ...storyBody.querySelectorAll<HTMLElement>(
+          ".passage-lead .draft-words"
+        ),
+      ].find(run => run.textContent.includes(subject));
     if (mention && subject) {
       const name = e.factDecision.answers[s.fact];
       const fact = taxonomyTrigger(name, "archetypes");
       fact.setAttribute("aria-label", `${e.fact} · ${name}`);
       mention.replaceWith(annotatePhrase(mention.textContent, subject, fact));
-    } else
-      labels.append(
-        button(`${e.fact} · ${e.factDecision.answers[s.fact]}`, "ask/fact")
-      );
+    }
   }
 }
 function panelContents(
@@ -1194,7 +1265,10 @@ export function writingSteps(root: HTMLElement): Step[] {
           : undefined;
         const brackets =
           direction !== 0 &&
-          (displayed.outline === "open" || slide.outline === "open")
+          (displayed.outline === "open" ||
+            slide.outline === "open" ||
+            premiseLinesOpen(displayed) ||
+            premiseLinesOpen(slide))
             ? measureOutlineBrackets(page)
             : undefined;
         const movingRows =

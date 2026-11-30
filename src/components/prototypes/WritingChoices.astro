@@ -129,7 +129,7 @@ type Props = WalkthroughPageProps;
     opacity: 0;
     pointer-events: none;
   }
-  .writing-workbench:has(.beat-list) .selection-margin {
+  .writing-workbench:has(.beat-list:not(.premise-beats)) .selection-margin {
     opacity: 1;
   }
   /* Each branch keeps its disclosure in the parent's gutter. */

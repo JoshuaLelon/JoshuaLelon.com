@@ -58,6 +58,9 @@ interface Version {
   premiseDecision: WritingDecision;
   passages: Passage[];
   leafDetails?: Record<string, string>;
+  // Choosing a character fact expands the premise into three lines. Only the
+  // middle line describes the character, so the fact is read back from it.
+  factBeats?: Partial<Record<string, [string, string, string]>>;
 }
 interface Example {
   lens: string;
@@ -149,6 +152,13 @@ export const examples: Record<Kind, Example> = {
         premise:
           "when nell seals the village postbox, a letter in her late mother’s hand slips out.",
         premiseDecision: storyFrameworks.emotionalArc,
+        factBeats: {
+          skeptic: [
+            "on the last day of collections, nell seals the village postbox.",
+            "nell doubts anything she cannot check for herself. she has never believed in signs.",
+            "as the lock turns, a letter in her late mother’s hand slips out.",
+          ],
+        },
         passages: [
           passage(
             "arrival",
