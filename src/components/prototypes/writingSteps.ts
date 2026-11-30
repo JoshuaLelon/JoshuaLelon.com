@@ -372,6 +372,7 @@ const tour: Beat[] = [
     note: "act i is back in view. the writer uses the microphone beneath the draft to select both the bolted slot and the moment the baker moves the tray.",
   },
   {
+    section: "misc",
     features: ["select two clues by voice"],
     action: "select-by-voice",
     spokenSelection: "the bolted slot and the baker moving the tray",
@@ -391,7 +392,6 @@ const tour: Beat[] = [
     note: "both clues are visible. the writer opens the “concrete detail” label above “hit the tin floor” to work on that phrase.",
   },
   {
-    section: "misc",
     features: ["target a phrase by its label"],
     action: "device/1",
     changes: { question: "form", selected: 1, leaves: [] },
