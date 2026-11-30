@@ -175,7 +175,6 @@ type Beat = {
   saveVersion?: { branch: VersionKey; choice: number };
   scroll?: Scroll;
   inspect?: string;
-  foldOutlineFirst?: boolean;
   explainArc?: boolean;
   changes?: Partial<State>;
   generated?: string;
@@ -253,13 +252,6 @@ const tour: Beat[] = [
     generated: ".beat",
     exit: ".premise-text, .premise-row .document-labels",
     changes: { outline: "open", question: "viewpoint" },
-    note: "the writer folds the three acts to read the premise on its own, then reopens them with the same chevron.",
-  },
-  {
-    features: ["fold and reopen the outline"],
-    action: "show/outline",
-    foldOutlineFirst: true,
-    enter: ".beat-list",
     note: "the writer scrolls across the possible narrators to see whose perspective could carry the story.",
   },
   {
@@ -1148,21 +1140,6 @@ export function writingSteps(root: HTMLElement): Step[] {
             await tween(240, p => {
               body.style.opacity = String(1 - p);
             });
-        }
-        if (direction > 0 && beat.foldOutlineFirst) {
-          const fold = page.querySelector<HTMLElement>(
-            '[data-write="hide/outline"]'
-          )!;
-          await animatePress(work, fold, tween);
-          const acts = page.querySelector<HTMLElement>(".beat-list")!;
-          await tween(230, p => {
-            acts.style.opacity = String(1 - p);
-          });
-          const brackets = measureOutlineBrackets(page);
-          displayed = { ...previous, outline: "closed" };
-          renderDraft(root, displayed);
-          await animateOutlineBrackets(page, brackets, tween);
-          await tween(800, () => {});
         }
         if (direction > 0 && beat.action?.startsWith("genre/")) {
           const trigger = page.querySelector<HTMLElement>(
