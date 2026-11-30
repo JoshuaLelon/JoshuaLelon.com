@@ -48,7 +48,6 @@ type Props = WalkthroughPageProps;
       >
       </footer>
     </div>
-    <div class="writing-narration" aria-live="polite"><p></p></div>
   </section>
 </Walkthrough>
 <style is:global>
@@ -1156,30 +1155,6 @@ type Props = WalkthroughPageProps;
       transition: none;
     }
   }
-  .writing-narration {
-    min-height: calc(
-      var(--narration-height, 145px) - var(--dictation-space, 0px)
-    );
-    display: grid;
-    padding-block: max(
-      6px,
-      calc(var(--caption-inset, 20px) - var(--dictation-space, 0px) / 2)
-    );
-    padding-inline: 26px;
-    place-items: center;
-    border-top: 1px solid var(--edge);
-    text-align: center;
-    background: var(--paper);
-  }
-  .writing-narration p {
-    margin: 0;
-    max-width: 48ch;
-    font:
-      15px/1.55 system-ui,
-      sans-serif;
-    color: var(--secondary);
-    text-wrap: balance;
-  }
   @container (max-width: 600px) {
     .decision-dock {
       --heading-height: 84px;
@@ -1219,12 +1194,6 @@ type Props = WalkthroughPageProps;
     .decision-dock button:not(.writing-help) {
       min-height: 44px;
     }
-    .writing-narration {
-      --narration-height: 148px;
-      --caption-inset: 18px;
-      padding-inline: 18px;
-    }
-
     /* A form that labels a whole passage fits beneath it on narrow screens. */
     .annotated-form > .sentence-annotation {
       display: grid;

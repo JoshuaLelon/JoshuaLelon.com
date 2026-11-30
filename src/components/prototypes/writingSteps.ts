@@ -212,19 +212,16 @@ type Beat = {
   rewriteFrom?: string;
   enter?: string;
   exit?: string;
-  note: string;
 };
 const tour: Beat[] = [
   {
     section: "basics",
     features: ["start with blank page"],
-    note: "the writer opens a blank page with no plot in mind.",
   },
   {
     features: ["highest leverage question (HLQ)"],
     enter: ".blank-sheet",
     changes: { visible: true },
-    note: "the writer picks “story” to get a premise to react to.",
   },
   {
     features: ["generation + next HLQ"],
@@ -232,7 +229,6 @@ const tour: Beat[] = [
     exit: ".blank-sheet",
     generated: ".premise-row",
     changes: { kind: "story", question: "lens" },
-    note: "the writer scrolls through the genres and chooses “ghost story” to try a supernatural premise.",
   },
   {
     features: ["regeneration + next HLQ"],
@@ -241,18 +237,15 @@ const tour: Beat[] = [
     saveVersion: { branch: "outline", choice: 1 },
     enter: '[data-versions="outline"]',
     changes: { question: "premise" },
-    note: "the writer checks what an emotional arc is, then looks up “rise, fall, rise” to see how it might read.",
   },
   {
     features: ["Q&A tooltips w/ definitions + examples"],
     explainArc: true,
-    note: "the writer leaves the arc undecided and uses the microphone to ask about nell first.",
   },
   {
     features: ["tune question by voice given selection"],
     action: "redirect",
     changes: { question: "fact" },
-    note: "the writer chooses “skeptic” for nell. instead of tagging her name, the editor will write her doubt into the story.",
   },
   {
     features: ["read a character fact from the text"],
@@ -260,7 +253,6 @@ const tour: Beat[] = [
     generated: ".premise-beat",
     exit: ".premise-text, .premise-row .document-labels",
     changes: { fact: 0, premiseLines: "open", question: "premise" },
-    note: "the premise opens into three bullets. only the middle one describes nell, and the editor reads “skeptic” from it. “ghost story” labels the premise, one level up. the writer zooms out by folding the bullets back into the premise.",
   },
   {
     features: ["zoom out by collapsing"],
@@ -268,7 +260,6 @@ const tour: Beat[] = [
     exit: ".premise-beats",
     enter: ".premise-text, .premise-row .document-labels",
     changes: { premiseLines: "closed" },
-    note: "back at the premise, its “ghost story” label returns. the writer opens that dropdown and chooses “mystery” to try the same premise in another genre.",
   },
   {
     features: ["change genre from the draft"],
@@ -276,7 +267,6 @@ const tour: Beat[] = [
     generated: ".premise-row",
     saveVersion: { branch: "outline", choice: 0 },
     enter: '[data-versions="outline"]',
-    note: "the writer chooses “rise, fall, rise” to expand the mystery version into three acts.",
   },
   {
     features: ["generate an outline from an arc"],
@@ -288,88 +278,72 @@ const tour: Beat[] = [
       scenes: ["closed", "undrafted", "closed"],
       question: "viewpoint",
     },
-    note: "the writer scrolls across the possible narrators to see whose perspective could carry the story.",
   },
   {
     section: "question scrolling",
     features: ["browse answers without choosing"],
     scroll: { zone: "answers", direction: "right" },
     inspect: "third-person limited",
-    note: "“third-person limited” is in view. the writer scrolls up over the question to see the other decisions about narration.",
   },
   {
     features: ["up: go to a broader question"],
     scroll: { zone: "question", direction: "up" },
-    note: "“point of view” marks where the writer came from. they scroll right over the heading, from narration to story elements.",
   },
   {
     features: ["right: move to a sibling question group"],
     scroll: { zone: "question", direction: "right" },
-    note: "“emotional arc” is already in focus. the writer scrolls down to revisit the arc they chose for the outline.",
   },
   {
     features: ["down: open a question in that group"],
     scroll: { zone: "question", direction: "down" },
-    note: "the arc question reopens at “rise, fall, rise.” to get back to point of view, the writer first scrolls up to story elements.",
   },
   {
     features: ["up: return to the question’s group"],
     scroll: { zone: "question", direction: "up" },
-    note: "story elements opens with “emotional arc” in focus. the writer scrolls left over the heading to return to narration.",
   },
   {
     features: ["left: return to the original group"],
     scroll: { zone: "question", direction: "left" },
-    note: "narration still has “point of view” in focus. the writer scrolls down to reopen it.",
   },
   {
     features: ["down: restore the original question and answer in view"],
     scroll: { zone: "question", direction: "down" },
-    note: "“third-person limited” is back in view. the writer moves to act i and swipes right over its summary to see where the rise begins.",
   },
   {
     section: "editor scrolling",
     features: ["right: regroup for labeling"],
     scroll: { zone: "arrangements", act: 1, direction: "right" },
     changes: { readingPosition: "opening", suggestNext: true },
-    note: "the break at “until” separates nell’s expectation from the sound that changes it. the writer swipes left over the same bullet to rejoin the sentence.",
   },
   {
     features: ["left: restore the previous grouping"],
     scroll: { zone: "arrangements", act: 1, direction: "left" },
-    note: "one bracket spans act i again. the writer swipes down over the sentence to try its other saved wording.",
   },
   {
     features: ["down: show the next version"],
     scroll: { zone: "versions", branch: "summary/1", direction: "down" },
-    note: "version 2/2 opens with the sound of the envelope. the writer swipes up over the same bullet to bring back nell’s original expectation.",
   },
   {
     features: ["up: restore the previous version"],
     scroll: { zone: "versions", branch: "summary/1", direction: "up" },
-    note: "act i is back at version 1/2. the writer moves into the gap between the first two acts and scrolls down to read the opening in detail.",
   },
   {
     features: ["down: expand the selected act one level"],
     scroll: { zone: "essay", direction: "down" },
-    note: "the bolted slot and the sound of the envelope now have separate bullets. all four lines belong to the selected act. the writer scrolls up in the same gap.",
   },
   {
     features: ["up: fold the selection back to its summary"],
     scroll: { zone: "essay", direction: "up" },
-    note: "act i is back to one highlighted sentence. the writer moves left into the margin and scrolls down to read the ending.",
   },
   {
     features: ["down: scroll through the document"],
     scroll: { zone: "margin", direction: "down" },
     changes: { readingPosition: "ending" },
-    note: "nell signs her name at the bottom of the page. act i is still selected above the window. the writer scrolls up in the same margin.",
   },
   {
     features: ["up: scroll back to the opening"],
     scroll: { zone: "margin", direction: "up" },
     changes: { readingPosition: "opening" },
-    note: "act i is back in view. the writer uses the microphone beneath the draft to select both the bolted slot and the moment the baker moves the tray.",
   },
   {
     section: "misc",
@@ -384,18 +358,15 @@ const tour: Beat[] = [
       suggestNext: false,
       readingPosition: undefined,
     },
-    note: "the baker’s sentence is highlighted. the underline on act i marks the other clue inside. the writer scrolls down between the acts to see it.",
   },
   {
     features: ["reveal the selected sentence in act i"],
     scroll: { zone: "essay", direction: "down" },
-    note: "both clues are visible. the writer opens the “concrete detail” label above “hit the tin floor” to work on that phrase.",
   },
   {
     features: ["target a phrase by its label"],
     action: "device/1",
     changes: { question: "form", selected: 1, leaves: [] },
-    note: "the highlight narrows to the wording the editor will rewrite. the writer chooses “simile” to change how the falling envelope sounds.",
   },
   {
     features: ["rewrite a phrase in another form"],
@@ -404,7 +375,6 @@ const tour: Beat[] = [
     generated: ".annotated-form[data-editing]",
     saveVersion: { branch: "wording/1", choice: 2 },
     enter: '[data-versions="wording/1"]',
-    note: "the envelope now lands “like a knuckle tapping tin.” the writer uses act ii’s sparkle to fill in the visit to the bakery.",
   },
   {
     action: "expand/2",
@@ -412,7 +382,6 @@ const tour: Beat[] = [
     exit: '.beat[data-act="2"] .act-body > .beat-text',
     changes: { scenes: ["open", "open", "open"], selected: 2, leaves: [] },
     inspect: "concrete detail",
-    note: "act ii takes three bullets to get nell from the thumbprint to the empty bakery. the writer chooses “metaphor” to try another telling.",
   },
   {
     action: "form/1",
@@ -420,14 +389,12 @@ const tour: Beat[] = [
     saveVersion: { branch: "scene/2", choice: 1 },
     generated: '.beat[data-act="2"] .scene-prose',
     enter: '[data-versions="scene/2"]',
-    note: "the thumbprint becomes a signpost. this telling takes two bullets. the writer scrolls left over act ii’s 2/2 marker to bring back the first telling.",
   },
   {
     scroll: { zone: "versions", branch: "scene/2", direction: "left" },
     inspect: "concrete detail",
     exit: '.beat[data-act="2"] .scene-prose, [data-versions="scene/2"]',
     enter: '.beat[data-act="2"] .scene-prose, [data-versions="scene/2"]',
-    note: "act ii is back at 1/2. all three original bullets are here, and act i still has the simile the writer chose.",
   },
 ];
 export const writingSlideCount = tour.length;
@@ -1092,7 +1059,6 @@ function panelContents(
 }
 export function writingSteps(root: HTMLElement): Step[] {
   const work = root.querySelector<HTMLElement>(".writing-workbench")!;
-  const narration = root.querySelector<HTMLElement>(".writing-narration p")!;
   const page = work.querySelector<HTMLElement>(".draft-page")!;
   const dock = work.querySelector<HTMLElement>(".decision-dock")!;
   const help = writingHelpPopover(root);
@@ -1373,7 +1339,6 @@ export function writingSteps(root: HTMLElement): Step[] {
         if (direction < 0) {
           // Returning to a known revision needs no simulated generation wait.
           const fromDraft = Number(getComputedStyle(page).opacity);
-          const fromNote = Number(getComputedStyle(narration).opacity);
           const term =
             undo?.enter === ".term-annotation"
               ? page.querySelector<HTMLElement>(undo.enter)
@@ -1406,7 +1371,6 @@ export function writingSteps(root: HTMLElement): Step[] {
             for (const leaf of addedLeaves)
               leaf.style.setProperty("--selection-amount", (1 - p) * 100 + "%");
             panel.paint(p / 2, p / 2);
-            narration.style.opacity = String(fromNote * (1 - p));
           });
         } else if (direction > 0) {
           const outgoing = [...parts(beat.exit), ...outgoingLabels];
@@ -1415,7 +1379,6 @@ export function writingSteps(root: HTMLElement): Step[] {
           await tween(230, p => {
             leaveVersion(p);
             const opacity = String(1 - p);
-            narration.style.opacity = opacity;
             for (const target of outgoing) target.style.opacity = opacity;
             if (movingSelection && !near && !arrangement)
               page.style.setProperty("--selection-amount", `${(1 - p) * 100}%`);
@@ -1537,7 +1500,6 @@ export function writingSteps(root: HTMLElement): Step[] {
         const moveBrackets = () =>
           brackets && animateOutlineBrackets(page, brackets, tween);
         displayed = slide;
-        narration.textContent = beat.note;
         page.style.removeProperty("--selection-amount");
         if (direction <= 0) {
           if (direction < 0) {
@@ -1558,14 +1520,13 @@ export function writingSteps(root: HTMLElement): Step[] {
                   page.style.opacity = String(
                     draftFloor + (1 - draftFloor) * p
                   );
-                narration.style.opacity = String(p);
                 panel.paint(0.5 + p / 2, 0.5 + p / 2);
               }),
             ]);
           }
           panel.paint(1, 1);
           page.style.removeProperty("opacity");
-          work.style.opacity = narration.style.opacity = "1";
+          work.style.opacity = "1";
         } else {
           work.style.opacity = "1";
           await Promise.all([
@@ -1579,7 +1540,6 @@ export function writingSteps(root: HTMLElement): Step[] {
               parts(beat.enter),
               tween,
               (question, answers) => {
-                narration.style.opacity = String(question);
                 panel.paint(question, answers);
                 for (const leaf of incomingLeaves)
                   leaf.style.setProperty(
