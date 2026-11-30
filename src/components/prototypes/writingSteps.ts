@@ -70,8 +70,13 @@ function activeChoice(s: State, key: VersionKey) {
   const saved = s.versions[key];
   return saved?.choices[saved.index];
 }
-const version = (s: State) =>
-  example(s).versions[activeChoice(s, "outline") ?? 0];
+// The premise written before any genre is the outline's first saved version.
+const genericVersion = -1;
+function genreChoice(s: State) {
+  const choice = activeChoice(s, "outline");
+  return choice === genericVersion ? undefined : choice;
+}
+const version = (s: State) => example(s).versions[genreChoice(s) ?? 0];
 // The fact lives in the prose: the premise expands until one line reads as it.
 function factBeats(s: State) {
   if (s.fact === undefined || s.outline === "open") return undefined;
@@ -156,7 +161,7 @@ function scope(s: State, explicitMask?: number) {
 }
 function recommendation(s: State): [Question, number] {
   if (!s.kind) return ["kind", whole];
-  if (activeChoice(s, "outline") == null) return ["lens", whole];
+  if (genreChoice(s) == null) return ["lens", whole];
   if (s.outline === "undrafted") return ["premise", whole];
   if (s.fact === undefined) return ["fact", whole];
   const index = s.scenes.indexOf("undrafted");
@@ -203,6 +208,7 @@ const tour: Beat[] = [
     action: "lens/1",
     generated: ".premise-row",
     saveVersion: { branch: "outline", choice: 1 },
+    enter: '[data-versions="outline"]',
     changes: { question: "premise" },
     note: "the writer checks what an emotional arc is, then looks up “rise, fall, rise” to see how it might read.",
   },
@@ -707,7 +713,7 @@ function renderDraft(root: HTMLElement, s: State) {
   const tree = el("div", "draft-tree");
   const labels = el("span", "document-labels");
   const taxonomy = el("span", "document-type");
-  const typeLabel = activeChoice(s, "outline") == null ? s.kind : v.label;
+  const typeLabel = genreChoice(s) == null ? s.kind : v.label;
   const trigger = taxonomyTrigger(typeLabel, "genres");
   // Keep the bracket anchored as the genre changes width.
   taxonomy.style.setProperty(
@@ -716,8 +722,7 @@ function renderDraft(root: HTMLElement, s: State) {
   );
   taxonomy.append(trigger);
   labels.append(taxonomy);
-  const sentence =
-    activeChoice(s, "outline") == null ? genericPremise[s.kind] : v.premise;
+  const sentence = genreChoice(s) == null ? genericPremise[s.kind] : v.premise;
   const premise = el("div", "premise-row");
   const storyBody = el("div", "story-body");
   const outlineControl = branchControl(
@@ -1038,10 +1043,11 @@ export function writingSteps(root: HTMLElement): Step[] {
     const slide = { ...state, ...beat.changes };
     if (beat.saveVersion) {
       const { branch, choice } = beat.saveVersion;
-      // The first genre refines the premise in place. A wording or scene
-      // already has its original prose (choice 0) when the writer tries another.
+      // Each branch already has its original prose when the writer tries
+      // another: the genre-less premise, or a wording or scene's choice 0.
       const originals =
-        previous.versions[branch]?.choices ?? (branch === "outline" ? [] : [0]);
+        previous.versions[branch]?.choices ??
+        (branch === "outline" ? [genericVersion] : [0]);
       const choices = [...originals, choice];
       slide.versions = {
         ...slide.versions,
