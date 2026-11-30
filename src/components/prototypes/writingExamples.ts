@@ -4,6 +4,7 @@ export interface Passage {
   label: string;
   direction?: "rise" | "fall";
   summary: string;
+  summaryParts?: { text: string; label: string }[];
   formPhrases?: [string, string, string];
   lines: [string, string, string]; // concrete detail, metaphor, simile
 }
@@ -72,7 +73,7 @@ interface Example {
 }
 function passage(
   label: string | { act: "i" | "ii" | "iii"; direction: "rise" | "fall" },
-  summary: string,
+  summary: string | NonNullable<Passage["summaryParts"]>,
   detail: string,
   metaphor: string,
   simile: string,
@@ -85,7 +86,11 @@ function passage(
           label: `act ${label.act} · ${label.direction}`,
           direction: label.direction,
         }),
-    summary,
+    summary:
+      typeof summary === "string"
+        ? summary
+        : summary.map(part => part.text).join(" "),
+    summaryParts: typeof summary === "string" ? undefined : summary,
     formPhrases,
     lines: [detail, metaphor, simile],
   };
@@ -116,7 +121,16 @@ export const examples: Record<Kind, Example> = {
         passages: [
           passage(
             { act: "i", direction: "rise" },
-            "nell thinks everyone has forgotten her last collection until she hears a letter land.",
+            [
+              {
+                text: "nell thinks everyone has forgotten her last collection",
+                label: "expectation",
+              },
+              {
+                text: "until she hears a letter land.",
+                label: "turning point",
+              },
+            ],
             "the slot was bolted shut. inside, an envelope hit the tin floor. someone had remembered her last collection.",
             "the sealed postbox cleared its throat. nell grinned. someone had remembered her last collection.",
             "the envelope hit the floor of the sealed box like a knuckle tapping tin. someone had remembered her last collection.",

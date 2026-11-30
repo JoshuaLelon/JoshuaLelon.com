@@ -6,6 +6,7 @@ import {
   mysteryArc,
   storyFrameworks,
   type Kind,
+  type Passage,
 } from "./writingExamples";
 import type { Step } from "./walkthrough";
 import {
@@ -14,6 +15,7 @@ import {
   centerChoice,
   aimPointer,
   animateOutlineBrackets,
+  animateArrangement,
   measureOutlineBrackets,
   animateDictation,
   revealWriting,
@@ -42,7 +44,8 @@ type Scroll =
       zone: "answers" | "question" | "margin" | "essay";
       direction: "left" | "right" | "up" | "down";
     }
-  | { zone: "versions"; branch: VersionKey; direction: "left" | "right" };
+  | { zone: "versions"; branch: VersionKey; direction: "left" | "right" }
+  | { zone: "arrangements"; act: number; direction: "left" | "right" };
 type BranchState = "undrafted" | "open" | "closed";
 type State = {
   kind?: Kind;
@@ -51,6 +54,7 @@ type State = {
   // The premise's own children: the lines a character fact is read from.
   premiseLines: BranchState;
   scenes: [BranchState, BranchState, BranchState];
+  splitAct?: number;
   selected: number;
   versions: Partial<Record<VersionKey, SavedVersions>>;
   question: Question;
@@ -303,29 +307,25 @@ const tour: Beat[] = [
   {
     features: ["down: restore the original question and answer in view"],
     scroll: { zone: "question", direction: "down" },
-    note: "“third-person limited” is back in view, just where the writer left it. the writer moves to act i and scrolls down to expand it.",
+    note: "“third-person limited” is back in view. the writer moves to act i and swipes right over its summary to see where the rise begins.",
   },
   {
     section: "editor scrolling",
-    features: ["expand a summary into prose"],
-    scroll: { zone: "essay", direction: "down" },
-    generated: '.beat[data-act="1"] .scene-prose',
-    exit: '.beat[data-act="1"] .act-body > .beat-text',
-    note: "act i’s summary gives way to its prose. nell writes down the time. the writer scrolls down again over that sentence to get a more specific detail.",
+    features: ["right: regroup for labeling"],
+    scroll: { zone: "arrangements", act: 1, direction: "right" },
+    note: "the break at “until” separates nell’s expectation from the sound that changes it. the writer swipes left over the same bullet to rejoin the sentence.",
   },
   {
-    features: ["expand a sentence into detail"],
-    scroll: { zone: "essay", direction: "down" },
-    generated: '[data-child-of="1/lead"]',
-    exit: '.passage-lead [data-leaf="1/lead"] > :not(.branch-marker)',
-    note: "the time appears in nell’s collection book. the writer uses the sparkle beside act iii to grow the ending as well.",
+    features: ["left: restore the previous grouping"],
+    scroll: { zone: "arrangements", act: 1, direction: "left" },
+    note: "back at 1/2, one bracket spans the whole sentence again. the writer uses the sparkle beside act iii to grow the ending.",
   },
   {
     features: ["draft an individual scene"],
     action: "expand/4",
     generated: '.beat[data-act="4"] .scene-prose',
     exit: '.beat[data-act="4"] .act-body > .beat-text',
-    changes: { scenes: ["open", "undrafted", "open"] },
+    changes: { scenes: ["undrafted", "undrafted", "open"] },
     note: "the writer wants the moment the baker reveals the hatch. they use the microphone beneath the story to describe it.",
   },
   {
@@ -344,7 +344,7 @@ const tour: Beat[] = [
   {
     features: ["extend a selection in the margin"],
     scroll: { zone: "margin", direction: "right" },
-    changes: { leaves: ["1/2"] },
+    changes: { leaves: ["1/2"], scenes: ["open", "undrafted", "open"] },
     note: "the writer scrolls down in the same margin for a different selection. this time they land on two clues, one in the opening and one in the ending.",
   },
   {
@@ -633,6 +633,42 @@ function sentenceAnnotation(copy: HTMLElement, label: HTMLElement) {
   row.append(copy, label);
   return row;
 }
+function arrangedSummary(
+  parts: NonNullable<Passage["summaryParts"]>,
+  split: boolean,
+  control: HTMLElement,
+  actLabel: HTMLElement
+) {
+  const body = el("div", "act-body arrangement-body");
+  const spans = split
+    ? parts
+    : [{ text: parts.map(part => part.text).join(" "), label: "" }];
+  for (const [i, part] of spans.entries()) {
+    const line = el("div", "beat-text");
+    if (i === 0) line.append(control);
+    const copy = el("span", "arrangement-copy");
+    const words = part.text.split(" ");
+    for (const [j, word] of words.entries()) {
+      if (j) copy.append(ink(" "));
+      const token = ink(word);
+      token.classList.add("arrangement-word");
+      if (i === spans.length - 1 && j === words.length - 1) {
+        const end = el("span", "arrangement-ending");
+        const index = el("sup", "arrangement-index", split ? "2/2" : "1/2");
+        index.title = `arrangement ${split ? 2 : 1} of 2`;
+        index.setAttribute("aria-label", index.title);
+        end.append(token, index);
+        copy.append(end);
+      } else copy.append(token);
+    }
+    line.append(copy);
+    const label = split
+      ? el("span", "arrangement-label", part.label)
+      : actLabel;
+    body.append(sentenceAnnotation(line, label));
+  }
+  return body;
+}
 function annotatePhrase(text: string, phrase: string, label: HTMLElement) {
   const offset = text.indexOf(phrase);
   if (offset < 0) {
@@ -853,8 +889,18 @@ function renderDraft(root: HTMLElement, s: State) {
         anchor.append(trigger);
         actLabel.append(anchor);
       } else actLabel.textContent = p.label;
-      const row = sentenceAnnotation(actBody, actLabel);
-      branch.append(row);
+      if (!expanded && p.summaryParts) {
+        const summary = arrangedSummary(
+          p.summaryParts,
+          s.splitAct === bit,
+          control,
+          actLabel
+        );
+        summary.toggleAttribute("data-contains-selection", hiddenSelection);
+        branch.append(summary);
+      } else {
+        branch.append(sentenceAnnotation(actBody, actLabel));
+      }
       if (expanded) {
         actBody.append(control);
         const scene = el("div", "scene-prose beat-text");
@@ -898,7 +944,7 @@ function renderDraft(root: HTMLElement, s: State) {
         }
         scene.append(annotated);
         actBody.append(scene);
-      } else {
+      } else if (!p.summaryParts) {
         const words = el("div", "beat-text");
         words.append(control, ink(p.summary));
         words.toggleAttribute("data-contains-selection", hiddenSelection);
@@ -1121,6 +1167,11 @@ export function writingSteps(root: HTMLElement): Step[] {
       slide.inspected = { ...slide.inspected, [slide.question]: beat.inspect };
     if (beat.scroll?.zone === "essay")
       Object.assign(slide, essayScroll(previous, beat.scroll.direction));
+    if (beat.scroll?.zone === "arrangements") {
+      slide.selected = beat.scroll.act;
+      slide.splitAct =
+        beat.scroll.direction === "right" ? beat.scroll.act : undefined;
+    }
     state = slide;
     const movingSelection =
       previous.selected !== slide.selected ||
@@ -1153,6 +1204,11 @@ export function writingSteps(root: HTMLElement): Step[] {
       },
       async run({ tween }) {
         const gesture = direction > 0 ? beat.scroll : undefined;
+        const transition = direction < 0 ? tour[i + 1] : beat;
+        const arrangement =
+          direction !== 0 && transition?.scroll?.zone === "arrangements"
+            ? `.beat[data-act="${transition.scroll.act}"] .arrangement-body`
+            : undefined;
         const fold =
           direction < 0
             ? tour[i + 1]?.scroll?.zone === "essay" && !tour[i + 1]?.generated
@@ -1166,6 +1222,7 @@ export function writingSteps(root: HTMLElement): Step[] {
                 ? `[data-versions="${gesture.branch}"]`
                 : "",
             answers: ".choice-list",
+            arrangements: `${arrangement} .arrangement-copy`,
             question: ".question-line h4",
             margin: ".selection-margin",
             essay: `.beat[data-act="${1 << activeAct}"]`,
@@ -1180,6 +1237,24 @@ export function writingSteps(root: HTMLElement): Step[] {
                 ".act-body .draft-words:not(:empty)"
               )!;
 
+          if (
+            gesture.zone === "arrangements" &&
+            page.hasAttribute("data-selected")
+          ) {
+            const beats = parts(".beat");
+            const others = beats.filter(
+              row => row.dataset.act !== String(gesture.act)
+            );
+            beats.forEach(row => row.setAttribute("data-selected", ""));
+            page.removeAttribute("data-selected");
+            await tween(240, p => {
+              for (const row of others)
+                row.style.setProperty(
+                  "--selection-amount",
+                  `${(1 - p) * 100}%`
+                );
+            });
+          }
           await scrollCue(work, target, gesture.direction, tween);
           if (gesture.zone === "answers" && beat.inspect)
             await centerChoice(dock, beat.inspect, tween);
@@ -1244,6 +1319,9 @@ export function writingSteps(root: HTMLElement): Step[] {
             )
           : [];
         const draftFloor = !slide.visible || !slide.kind ? 0 : 0.52;
+        const outgoingLabels = arrangement
+          ? parts(`${arrangement} :is(.sentence-label, .arrangement-index)`)
+          : [];
         if (direction < 0) {
           // Returning to a known revision needs no simulated generation wait.
           const fromDraft = Number(getComputedStyle(page).opacity);
@@ -1259,6 +1337,8 @@ export function writingSteps(root: HTMLElement): Step[] {
             term?.style.getPropertyValue("--annotation-opacity") || 1
           );
           await tween(term || scrollingQuestions ? 480 : 200, p => {
+            for (const label of outgoingLabels)
+              label.style.opacity = String(1 - p);
             if (term) {
               const ease = p * p * (3 - 2 * p);
               term.style.setProperty(
@@ -1280,14 +1360,14 @@ export function writingSteps(root: HTMLElement): Step[] {
             narration.style.opacity = String(fromNote * (1 - p));
           });
         } else if (direction > 0) {
-          const outgoing = parts(beat.exit);
+          const outgoing = [...parts(beat.exit), ...outgoingLabels];
           if (changing.length)
             revision = await pendingRevision(changing, tween);
           await tween(230, p => {
             const opacity = String(1 - p);
             narration.style.opacity = opacity;
             for (const target of outgoing) target.style.opacity = opacity;
-            if (movingSelection && !near)
+            if (movingSelection && !near && !arrangement)
               page.style.setProperty("--selection-amount", `${(1 - p) * 100}%`);
           });
         }
@@ -1306,6 +1386,7 @@ export function writingSteps(root: HTMLElement): Step[] {
             : undefined;
         const movingRows =
           fold ||
+          Boolean(arrangement) ||
           (undo ?? beat).scroll?.zone === "versions" ||
           (undo ?? beat).saveVersion?.branch.startsWith("scene/");
         const beforeFold = movingRows
@@ -1313,7 +1394,20 @@ export function writingSteps(root: HTMLElement): Step[] {
               row => row.getBoundingClientRect().top
             )
           : [];
+        const oldWords = arrangement
+          ? parts(
+              `${arrangement} :is(.arrangement-word, .arrangement-index)`
+            ).map(word => word.getBoundingClientRect())
+          : [];
         renderDraft(root, slide);
+        const moveWords = () =>
+          arrangement && oldWords.length
+            ? animateArrangement(
+                page.querySelector<HTMLElement>(arrangement)!,
+                oldWords,
+                tween
+              )
+            : undefined;
         const rows = beforeFold.length
           ? [...page.querySelectorAll<HTMLElement>(".act-body")]
           : [];
@@ -1354,6 +1448,7 @@ export function writingSteps(root: HTMLElement): Step[] {
             );
             move?.(0);
             await Promise.all([
+              moveWords(),
               moveBrackets(),
               moveFolds(),
               tween(move || scrollingQuestions ? 450 : 270, p => {
@@ -1373,6 +1468,7 @@ export function writingSteps(root: HTMLElement): Step[] {
         } else {
           work.style.opacity = "1";
           await Promise.all([
+            moveWords(),
             moveBrackets(),
             moveFolds(),
             revealWriting(
@@ -1387,7 +1483,7 @@ export function writingSteps(root: HTMLElement): Step[] {
                     "--selection-amount",
                     question * 100 + "%"
                   );
-                if (movingSelection && !near)
+                if (movingSelection && !near && !arrangement)
                   page.style.setProperty(
                     "--selection-amount",
                     `${question * 100}%`

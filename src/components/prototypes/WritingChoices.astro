@@ -542,6 +542,37 @@ type Props = WalkthroughPageProps;
     margin: 0;
     padding: 3px 0;
   }
+  .beat-branch > .arrangement-body,
+  .arrangement-body > .sentence-annotation {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    width: auto;
+    min-width: 0;
+  }
+  .arrangement-body {
+    row-gap: 3px;
+  }
+  .arrangement-copy .draft-words {
+    border-radius: 0;
+  }
+  .arrangement-word {
+    display: inline-block;
+  }
+  .arrangement-ending {
+    white-space: nowrap;
+  }
+  .arrangement-index {
+    position: static;
+    display: inline-block;
+    margin-inline-start: 0.28em;
+    vertical-align: super;
+    font:
+      10px/0 ui-monospace,
+      monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+  }
   .beat-list,
   .act-body > .scene-prose,
   .leaf-detail {
@@ -1191,9 +1222,13 @@ type Props = WalkthroughPageProps;
       grid-template-columns: minmax(0, 1fr) 6px;
     }
     .premise-row:has(.beat-list) > .sentence-annotation,
-    .beat-branch:has(.act-menu-anchor) > .sentence-annotation {
+    :is(.beat-branch, .arrangement-body):has(.act-menu-anchor)
+      > .sentence-annotation {
       grid-template-columns: minmax(0, 1fr) 6px;
       padding-top: 19px;
+    }
+    .arrangement-body:has(.arrangement-label) {
+      grid-template-columns: minmax(0, 1fr) max-content;
     }
     .premise-row:has(.beat-list) .document-labels,
     .beat-label:has(.act-menu-anchor) {

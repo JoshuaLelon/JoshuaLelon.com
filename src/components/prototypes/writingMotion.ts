@@ -526,6 +526,38 @@ export async function animateDictation(
 }
 
 const labelSelector = ".taxonomy-trigger, .term-label";
+// Match identical words across the line break even when either clause wraps.
+export function animateArrangement(
+  body: HTMLElement,
+  before: DOMRect[],
+  tween: Tween
+) {
+  const words = [
+    ...body.querySelectorAll<HTMLElement>(
+      ".arrangement-word, .arrangement-index"
+    ),
+  ];
+  const offsets = words.map((word, i) => {
+    const to = word.getBoundingClientRect();
+    return { x: before[i].left - to.left, y: before[i].top - to.top };
+  });
+  const labels = body.querySelectorAll<HTMLElement>(".sentence-label");
+  const index = body.querySelector<HTMLElement>(".arrangement-index")!;
+  const paint = (p: number) => {
+    const remaining = 1 - phase(p, 0, 0.62);
+    words.forEach((word, i) => {
+      const { x, y } = offsets[i];
+      word.style.translate = remaining
+        ? `${x * remaining}px ${y * remaining}px`
+        : "";
+    });
+    for (const label of labels)
+      label.style.opacity = p === 1 ? "" : String(phase(p, 0.65, 0.35));
+    index.style.opacity = p === 1 ? "" : String(phase(p, 0.35, 0.45));
+  };
+  paint(0);
+  return tween(860, paint);
+}
 // Capture both the line and its caption: on narrow screens the genre sits at the top.
 export function measureOutlineBrackets(page: HTMLElement) {
   const brackets = new Map<string, { line: DOMRect; caption: DOMRect }>();
