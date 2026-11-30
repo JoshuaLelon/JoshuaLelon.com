@@ -208,7 +208,10 @@ type Props = WalkthroughPageProps;
   }
   .draft-page[data-scroll-window] {
     box-sizing: border-box;
-    block-size: clamp(12rem, 28vh, 15rem);
+    block-size: max(
+      clamp(10rem, 24vh, 11rem),
+      calc(var(--expanded-act-height, 0px) + 4rem)
+    );
     overflow-y: auto;
     overflow-anchor: none;
     overscroll-behavior-y: contain;
@@ -548,6 +551,18 @@ type Props = WalkthroughPageProps;
     grid-template-columns: subgrid;
     width: auto;
     min-width: 0;
+  }
+  .beat-list > [data-act] {
+    position: relative;
+  }
+  /* The wheel cue lands in the five-pixel row gap, clear of text and markers. */
+  .bullet-gap {
+    position: absolute;
+    inset-block-start: -5px;
+    inset-inline-start: 20%;
+    inline-size: 1px;
+    block-size: 5px;
+    pointer-events: none;
   }
   .beat-list .beat {
     margin: 0;

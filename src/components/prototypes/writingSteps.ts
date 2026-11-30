@@ -56,6 +56,8 @@ type State = {
   outline: BranchState;
   // The premise's own children: the lines a character fact is read from.
   premiseLines: BranchState;
+  // The editor's next suggestion shows only when the writer is about to follow it.
+  suggestNext?: boolean;
   scenes: [BranchState, BranchState, BranchState];
   splitAct?: number;
   readingPosition?: "opening" | "ending";
@@ -282,7 +284,11 @@ const tour: Beat[] = [
     action: `arc/${mysteryArc}`,
     generated: ".beat",
     exit: ".premise-text, .premise-row .document-labels",
-    changes: { outline: "open", question: "viewpoint" },
+    changes: {
+      outline: "open",
+      scenes: ["closed", "undrafted", "closed"],
+      question: "viewpoint",
+    },
     note: "the writer scrolls across the possible narrators to see whose perspective could carry the story.",
   },
   {
@@ -326,6 +332,7 @@ const tour: Beat[] = [
     section: "editor scrolling",
     features: ["right: regroup for labeling"],
     scroll: { zone: "arrangements", act: 1, direction: "right" },
+    changes: { readingPosition: "opening", suggestNext: true },
     note: "the break at “until” separates nell’s expectation from the sound that changes it. the writer swipes left over the same bullet to rejoin the sentence.",
   },
   {
@@ -341,31 +348,17 @@ const tour: Beat[] = [
   {
     features: ["up: restore the previous version"],
     scroll: { zone: "versions", branch: "summary/1", direction: "up" },
-    note: "version 1/2 returns with act i still selected. the writer moves to the sparkle beside act iii to expand the ending.",
+    note: "act i is back at version 1/2. the writer moves into the gap between the first two acts and scrolls down to read the opening in detail.",
   },
   {
-    features: ["draft an individual scene"],
-    action: "expand/4",
-    generated: '.beat[data-act="4"] .scene-prose',
-    exit: '.beat[data-act="4"] .act-body > .beat-text',
-    changes: {
-      scenes: ["undrafted", "undrafted", "open"],
-      selected: 4,
-      readingPosition: "ending",
-    },
-    note: "nell signs for her last delivery. the writer uses the microphone beneath the story to find the moment the envelope first landed.",
+    features: ["down: expand the selected act one level"],
+    scroll: { zone: "essay", direction: "down" },
+    note: "the bolted slot and the sound of the envelope now have separate bullets. all four lines belong to the selected act. the writer scrolls up in the same gap.",
   },
   {
-    features: ["select a passage by voice"],
-    action: "select-by-voice",
-    spokenSelection: "the opening where nell hears the letter land",
-    changes: {
-      selected: 1,
-      leaves: [],
-      question: "viewpoint",
-      readingPosition: "opening",
-    },
-    note: "act i is highlighted. the writer moves into the left margin and scrolls down to read the ending.",
+    features: ["up: fold the selection back to its summary"],
+    scroll: { zone: "essay", direction: "up" },
+    note: "act i is back to one highlighted sentence. the writer moves left into the margin and scrolls down to read the ending.",
   },
   {
     features: ["down: scroll through the document"],
@@ -386,6 +379,7 @@ const tour: Beat[] = [
       selected: 2,
       leaves: [],
       question: "viewpoint",
+      suggestNext: false,
       readingPosition: undefined,
     },
     note: "act ii is highlighted. scrolling right in the margin keeps it and adds one nearby sentence about nell’s hope that someone remembered.",
@@ -393,20 +387,25 @@ const tour: Beat[] = [
   {
     features: ["extend a selection in the margin"],
     scroll: { zone: "margin", direction: "right" },
-    changes: { leaves: ["1/2"], scenes: ["open", "undrafted", "open"] },
+    changes: { leaves: ["1/2"], scenes: ["open", "undrafted", "closed"] },
     note: "the writer wants to compare two clues. they use the microphone beneath the draft to describe both passages.",
   },
   {
     features: ["select two clues by voice"],
     action: "select-by-voice",
     spokenSelection: "the bolted slot and the baker moving the tray",
-    changes: { selected: whole, leaves: ["1/0", "4/0"], question: "form" },
-    note: "the slot is bolted in act i. the baker reveals the hatch in act iii. with both sentences selected, the writer scrolls up over the prose to fold the upper scene.",
+    changes: {
+      selected: whole,
+      leaves: ["1/0", "4/0"],
+      scenes: ["open", "undrafted", "open"],
+      question: "form",
+    },
+    note: "the slot is bolted in act i. the baker reveals the hatch in act iii. with both sentences selected, the writer scrolls up between the acts to fold the upper scene.",
   },
   {
     features: ["track selections inside folded prose"],
     scroll: { zone: "essay", direction: "up" },
-    note: "act i’s underlined summary marks the hidden selection. act iii’s sentence is still highlighted. scrolling down over the essay reopens act i.",
+    note: "act i’s underlined summary marks the hidden selection. act iii’s sentence is still highlighted. scrolling down in the same gap reopens act i.",
   },
   {
     scroll: { zone: "essay", direction: "down" },
@@ -589,23 +588,13 @@ function essayScroll(s: State, direction: Scroll["direction"]): Partial<State> {
       leaf = `${leaf}/detail`;
     }
     if (direction === "down" && version(s).leafDetails?.[leaf])
-      return {
-        details: { ...s.details, [leaf]: "open" },
-        ...(s.details[leaf]
-          ? {}
-          : { selected: whole, leaves: [`${leaf}/detail` as Leaf] }),
-      };
+      return { details: { ...s.details, [leaf]: "open" } };
     if (direction === "up" && parent)
       return { details: { ...s.details, [parent]: "closed" } };
   }
   const scenes: State["scenes"] = [...s.scenes];
   scenes[index] = direction === "down" ? "open" : "closed";
-  return {
-    scenes,
-    ...(direction === "down" && s.scenes[index] === "undrafted"
-      ? { selected: whole, leaves: [opening] }
-      : {}),
-  };
+  return { scenes };
 }
 function branchControl(
   subject: string,
@@ -808,6 +797,7 @@ function renderDraft(root: HTMLElement, s: State) {
   const page = work.querySelector<HTMLElement>(".draft-page")!;
   const editingForm = s.question === "form" && !s.leaves.length;
   page.toggleAttribute("data-scroll-window", !!s.readingPosition);
+  page.style.removeProperty("--expanded-act-height");
   page.toggleAttribute(
     "data-selected",
     s.selected === whole && !s.leaves.length
@@ -919,6 +909,11 @@ function renderDraft(root: HTMLElement, s: State) {
         !expanded && p.summaryVersions?.[activeChoice(s, summaryKey) ?? 0];
       const item = el("li", "beat");
       item.dataset.act = String(bit);
+      if (i > 0) {
+        const gap = el("span", "bullet-gap");
+        gap.setAttribute("aria-hidden", "true");
+        item.append(gap);
+      }
       item.toggleAttribute(
         "data-selected",
         !editingForm && Boolean(s.selected & bit)
@@ -1028,6 +1023,13 @@ function renderDraft(root: HTMLElement, s: State) {
       mention.replaceWith(annotatePhrase(mention.textContent, subject, fact));
     }
   }
+  if (s.readingPosition && s.scenes[0] === "open") {
+    const opening = page.querySelector<HTMLElement>('.beat[data-act="1"]')!;
+    page.style.setProperty(
+      "--expanded-act-height",
+      `${opening.offsetHeight}px`
+    );
+  }
 }
 function panelContents(
   root: HTMLElement,
@@ -1038,7 +1040,7 @@ function panelContents(
   if (!s.visible) return panel;
   const head = el("div", "decision-head");
   const controls = el("div");
-  if (s.outline !== "undrafted") {
+  if (s.suggestNext) {
     const [q, t] = recommendation(s);
     if (q !== s.question || t !== s.selected) {
       const rec = button(
@@ -1248,6 +1250,8 @@ export function writingSteps(root: HTMLElement): Step[] {
         }
         const pointer = work.querySelector<HTMLElement>(".writing-pointer")!;
         pointer.hidden = true;
+        pointer.style.removeProperty("translate");
+        page.style.removeProperty("block-size");
         delete pointer.dataset.scroll;
         help.close();
         closeMenu();
@@ -1273,12 +1277,9 @@ export function writingSteps(root: HTMLElement): Step[] {
           direction !== 0 && transition?.scroll?.zone === "arrangements"
             ? `.beat[data-act="${transition.scroll.act}"] .arrangement-body`
             : undefined;
-        const fold =
-          direction < 0
-            ? tour[i + 1]?.scroll?.zone === "essay" && !tour[i + 1]?.generated
-            : beat.scroll?.zone === "essay" && !beat.generated;
+        const fold = direction !== 0 && swap?.zone === "essay";
         const activeAct = topSelectedAct(slide);
-        const foldedScene = `.beat[data-act="${1 << activeAct}"] .scene-prose`;
+        const foldedBody = `.beat[data-act="${1 << activeAct}"] .act-body`;
         if (gesture) {
           const targets = {
             versions: summaryLine
@@ -1290,18 +1291,11 @@ export function writingSteps(root: HTMLElement): Step[] {
             arrangements: `${arrangement} .arrangement-copy`,
             question: ".question-line h4",
             margin: ".selection-margin",
-            essay: `.beat[data-act="${1 << activeAct}"]`,
+            essay: ".bullet-gap",
           };
-          let target = work.querySelector<HTMLElement>(targets[gesture.zone])!;
-          if (gesture.zone === "essay")
-            target =
-              target.querySelector<HTMLElement>(
-                "[data-leaf][data-selected], [data-contains-selection]"
-              ) ??
-              target.querySelector<HTMLElement>(
-                ".act-body .draft-words:not(:empty)"
-              )!;
-
+          const target = work.querySelector<HTMLElement>(
+            targets[gesture.zone]
+          )!;
           if (
             gesture.zone === "arrangements" &&
             page.hasAttribute("data-selected")
@@ -1324,8 +1318,8 @@ export function writingSteps(root: HTMLElement): Step[] {
           if (gesture.zone === "answers" && beat.inspect)
             await centerChoice(dock, beat.inspect, tween);
         }
-        if (fold && slide.scenes[activeAct] === "closed") {
-          const body = page.querySelector<HTMLElement>(foldedScene);
+        if (fold) {
+          const body = page.querySelector<HTMLElement>(foldedBody);
           if (body)
             await tween(240, p => {
               body.style.opacity = String(1 - p);
@@ -1471,6 +1465,12 @@ export function writingSteps(root: HTMLElement): Step[] {
               row => row.getBoundingClientRect().top
             )
           : [];
+        const gapTop = () =>
+          page.querySelector(".bullet-gap")!.getBoundingClientRect().top -
+          work.getBoundingClientRect().top;
+        const fromGap = gesture?.zone === "essay" ? gapTop() : undefined;
+        const fromHeight =
+          fold && slide.readingPosition ? page.offsetHeight : undefined;
         const oldWords = arrangement
           ? parts(
               `${arrangement} :is(.arrangement-word, .arrangement-index)`
@@ -1524,10 +1524,12 @@ export function writingSteps(root: HTMLElement): Step[] {
         const offsets = rows.map(
           (row, i) => beforeFold[i] - row.getBoundingClientRect().top
         );
-        const foldIn =
-          fold && slide.scenes[activeAct] === "open"
-            ? page.querySelector<HTMLElement>(foldedScene)
-            : null;
+        const foldIn = fold
+          ? page.querySelector<HTMLElement>(foldedBody)
+          : null;
+        if (foldIn) foldIn.style.opacity = "0";
+        const gapTravel = fromGap === undefined ? 0 : gapTop() - fromGap;
+        const toHeight = page.offsetHeight;
         const moveFolds = () =>
           rows.length
             ? tween(420, p => {
@@ -1537,7 +1539,15 @@ export function writingSteps(root: HTMLElement): Step[] {
                   row.style.translate =
                     p === 1 ? "" : `0 ${offsets[i] * remaining}px`;
                 });
-                if (foldIn) foldIn.style.opacity = String(1 - remaining);
+                if (fromHeight !== undefined && fromHeight !== toHeight)
+                  page.style.blockSize =
+                    p === 1
+                      ? ""
+                      : `${toHeight + (fromHeight - toHeight) * remaining}px`;
+                if (foldIn)
+                  foldIn.style.opacity = p === 1 ? "" : String(1 - remaining);
+                if (gapTravel)
+                  pointer.style.translate = `0 ${gapTravel * (1 - remaining)}px`;
               })
             : undefined;
         const incomingLeaves = near
