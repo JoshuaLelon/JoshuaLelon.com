@@ -240,8 +240,24 @@ glossary(editor, {
     "the envelope hit the tin floor.",
   ],
   "which story decision?": [
-    "pick an aspect of the draft to work on. each choice opens a question about that aspect.",
-    "open emotional arc to compare the rise and fall of nell’s fortunes.",
+    "choose a group of decisions about the draft.",
+    "open narration to revisit whose perspective the reader follows.",
+  ],
+  "which narration decision?": [
+    "choose how the story is told, from its point of view to the language of a passage.",
+    "open point of view to compare first person with third-person limited.",
+  ],
+  narration: [
+    "the choices that shape the telling of a story.",
+    "following nell's thoughts lets the reader share her doubt about the letter.",
+  ],
+  "which story element?": [
+    "choose an aspect of the story to revisit, such as its genre, emotional arc, or main character.",
+    "open emotional arc to revisit the rise and fall of nell’s fortunes.",
+  ],
+  "story elements": [
+    "the genre, emotional arc, and characters that shape this draft.",
+    "nell is a skeptic in a mystery with a rise, fall, rise arc.",
   ],
   "emotional arc": [
     "the sequence of emotional rises and falls across a story.",

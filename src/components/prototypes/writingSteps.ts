@@ -25,7 +25,15 @@ import {
 } from "./writingMotion";
 
 type Question =
-  "kind" | "lens" | "premise" | "fact" | "viewpoint" | "form" | "craft";
+  | "kind"
+  | "lens"
+  | "premise"
+  | "fact"
+  | "viewpoint"
+  | "form"
+  | "craft"
+  | "narration"
+  | "elements";
 type Leaf = `${number}/${string}`;
 type VersionKey = "outline" | `scene/${number}` | `wording/${number}`;
 type SavedVersions = { choices: readonly number[]; index: number };
@@ -111,33 +119,37 @@ function label(s: State, q: Question) {
     fact: s.kind === "story" ? "character archetype" : example(s).fact,
     viewpoint: "point of view",
     form: "rhetorical form",
-    craft: "story decision",
+    craft: "story",
+    narration: "narration",
+    elements: "story elements",
   }[q];
 }
-// Sibling order drives both the parent’s answer rail and the horizontal previews.
-const storyQuestions: Question[] = [
-  "lens",
-  "viewpoint",
-  "premise",
-  "fact",
-  "form",
-];
+// Each list supplies the group's answers and its children's horizontal order.
+const questionGroups = new Map<Question, readonly Question[]>([
+  ["kind", ["craft"]],
+  ["craft", ["narration", "elements"]],
+  ["narration", ["viewpoint", "form"]],
+  ["elements", ["lens", "premise", "fact"]],
+]);
+function parentOf(q: Question) {
+  for (const [parent, children] of questionGroups)
+    if (children.includes(q)) return parent;
+}
 function questionNeighbors(
   s: State
 ): Partial<Record<Scroll["direction"], Question>> {
   if (s.kind !== "story") return {};
-  if (s.question === "kind") return { down: "craft" };
-  if (s.question === "craft") {
-    return {
-      up: "kind",
-      down: storyQuestions.find(q => label(s, q) === s.inspected.craft),
-    };
-  }
-  const index = storyQuestions.indexOf(s.question);
+  const parent = parentOf(s.question);
+  const siblings = (parent && questionGroups.get(parent)) ?? [];
+  const index = siblings.indexOf(s.question);
+  const children = questionGroups.get(s.question);
   return {
-    up: "craft",
-    left: storyQuestions[index - 1],
-    right: storyQuestions[index + 1],
+    up: parent,
+    down:
+      children?.find(q => label(s, q) === s.inspected[s.question]) ??
+      children?.[0],
+    left: siblings[index - 1],
+    right: siblings[index + 1],
   };
 }
 function scope(s: State, explicitMask?: number) {
@@ -169,6 +181,7 @@ function recommendation(s: State): [Question, number] {
 }
 // Each slide inherits only from the preceding authored slide.
 type Beat = {
+  section?: string;
   features?: string[];
   action?: string;
   spokenSelection?: string;
@@ -185,6 +198,7 @@ type Beat = {
 };
 const tour: Beat[] = [
   {
+    section: "basics",
     features: ["start with blank page"],
     note: "the writer opens a blank page with no plot in mind.",
   },
@@ -255,40 +269,44 @@ const tour: Beat[] = [
     note: "the writer scrolls across the possible narrators to see whose perspective could carry the story.",
   },
   {
+    section: "question scrolling",
     features: ["browse answers without choosing"],
     scroll: { zone: "answers", direction: "right" },
     inspect: "third-person limited",
-    note: "“third-person limited” is in view. the writer moves up to the question and scrolls up to see which other story decisions are available.",
+    note: "“third-person limited” is in view. the writer scrolls up over the question to see the other decisions about narration.",
   },
   {
     features: ["up: go to a broader question"],
     scroll: { zone: "question", direction: "up" },
-    note: "“point of view” marks the question the writer came from. scrolling down over the heading returns to it.",
+    note: "“point of view” marks where the writer came from. they scroll right over the heading, from narration to story elements.",
   },
   {
-    features: ["down: return to a question and its last answer"],
-    scroll: { zone: "question", direction: "down" },
-    note: "“third-person limited” is still in view. this time the writer scrolls right over the question itself to visit a question at the same level.",
-  },
-  {
-    features: ["right: move between sibling questions"],
+    features: ["right: move to a sibling question group"],
     scroll: { zone: "question", direction: "right" },
-    note: "the question now asks about the emotional arc. scrolling up from here opens the same list of story decisions, this time at “emotional arc.”",
+    note: "“emotional arc” is already in focus. the writer scrolls down to revisit the arc they chose for the outline.",
   },
   {
-    scroll: { zone: "question", direction: "up" },
-    note: "the writer scrolls left through these choices to return to “point of view.”",
-  },
-  {
-    scroll: { zone: "answers", direction: "left" },
-    inspect: "point of view",
-    note: "with “point of view” in view, the writer scrolls down over the heading to open that question.",
-  },
-  {
+    features: ["down: open a question in that group"],
     scroll: { zone: "question", direction: "down" },
-    note: "the outline is already open. the writer scrolls down over the story to grow its first leaf, the moment nell hears the letter land.",
+    note: "the arc question reopens at “rise, fall, rise.” to get back to point of view, the writer first scrolls up to story elements.",
   },
   {
+    features: ["up: return to the question’s group"],
+    scroll: { zone: "question", direction: "up" },
+    note: "story elements opens with “emotional arc” in focus. the writer scrolls left over the heading to return to narration.",
+  },
+  {
+    features: ["left: return to the original group"],
+    scroll: { zone: "question", direction: "left" },
+    note: "narration still has “point of view” in focus. the writer scrolls down to reopen it.",
+  },
+  {
+    features: ["down: restore the original question and answer in view"],
+    scroll: { zone: "question", direction: "down" },
+    note: "“third-person limited” is back in view, just where the writer left it. the writer moves to act i and scrolls down to expand it.",
+  },
+  {
+    section: "editor scrolling",
     features: ["expand a summary into prose"],
     scroll: { zone: "essay", direction: "down" },
     generated: '.beat[data-act="1"] .scene-prose',
@@ -345,6 +363,7 @@ const tour: Beat[] = [
     note: "the same two sentences are highlighted again. the writer opens the “concrete detail” label above “hit the tin floor” to work on that phrase.",
   },
   {
+    section: "misc",
     features: ["target a phrase by its label"],
     action: "device/1",
     changes: { question: "form", selected: 1, leaves: [] },
@@ -384,49 +403,27 @@ const tour: Beat[] = [
   },
 ];
 export const writingSlideCount = tour.length;
-const firstSlideByFeature = new Map<string, number>();
+export const writingFeatureIndex: {
+  section: string;
+  first: number;
+  last: number;
+  features: { feature: string; slide: number }[];
+}[] = [];
 for (const [index, beat] of tour.entries()) {
+  const slide = index + 1;
+  if (beat.section)
+    writingFeatureIndex.push({
+      section: beat.section,
+      first: slide,
+      last: slide,
+      features: [],
+    });
+  const section = writingFeatureIndex.at(-1)!;
+  section.last = slide;
   for (const feature of beat.features ?? []) {
-    if (!firstSlideByFeature.has(feature))
-      firstSlideByFeature.set(feature, index + 1);
+    section.features.push({ feature, slide });
   }
 }
-// A loose first grouping of the tour, by the slide each section starts on.
-const sections = [
-  { section: "basics", first: 1 },
-  { section: "question scrolling", first: 11 },
-  { section: "editor scrolling", first: 18 },
-  { section: "misc", first: 27 },
-];
-const features: { feature: string; slide: number; planned?: boolean }[] =
-  Array.from(firstSlideByFeature, ([feature, slide]) => ({ feature, slide }));
-// Not built yet: listed without a link until its slide exists.
-features.push({
-  feature: "left: go back to the previous question",
-  slide: 15,
-  planned: true,
-});
-// Question scrolls are listed up, right, down, left, wherever their slides fall.
-const directions = ["up", "right", "down", "left"];
-const firstDirection = Math.min(
-  ...features
-    .filter(({ feature }) => directions.includes(feature.split(":")[0]))
-    .map(({ slide }) => slide)
-);
-const rank = ({ feature, slide }: (typeof features)[number]) => {
-  const direction = directions.indexOf(feature.split(":")[0]);
-  return direction < 0 ? slide : firstDirection + direction / directions.length;
-};
-features.sort((a, b) => rank(a) - rank(b));
-export const writingFeatureIndex = sections.map(({ section, first }, i) => {
-  const last = (sections[i + 1]?.first ?? tour.length + 1) - 1;
-  return {
-    section,
-    first,
-    last,
-    features: features.filter(({ slide }) => slide >= first && slide <= last),
-  };
-});
 
 type Choice = [string, string?];
 const alternatives = (...names: string[]): Choice[] =>
@@ -449,9 +446,15 @@ function options(s: State): [string, Choice[]] {
   const e = example(s);
   switch (s.question) {
     case "craft":
+    case "narration":
+    case "elements":
       return [
-        "which story decision?",
-        alternatives(...storyQuestions.map(q => label(s, q))),
+        {
+          craft: "which story decision?",
+          narration: "which narration decision?",
+          elements: "which story element?",
+        }[s.question],
+        alternatives(...questionGroups.get(s.question)!.map(q => label(s, q))),
       ];
     case "kind":
       return [
@@ -1093,11 +1096,26 @@ export function writingSteps(root: HTMLElement): Step[] {
           `no question ${beat.scroll.direction} of ${previous.question}`
         );
       slide.question = target;
-      if (target === "craft")
+    }
+    if (slide.kind === "story" && slide.question !== previous.question) {
+      const parent = parentOf(slide.question);
+      if (parent)
         slide.inspected = {
           ...slide.inspected,
-          craft: label(previous, previous.question),
+          [parent]: label(slide, slide.question),
         };
+    }
+    if (beat.action) {
+      const genreMenu = beat.action.startsWith("genre/");
+      const question = genreMenu ? "lens" : previous.question;
+      const action = genreMenu
+        ? beat.action.slice("genre/".length)
+        : beat.action;
+      const answer = options({ ...previous, question })[1].find(
+        ([, id]) => id === action
+      );
+      if (answer)
+        slide.inspected = { ...slide.inspected, [question]: answer[0] };
     }
     if (beat.inspect)
       slide.inspected = { ...slide.inspected, [slide.question]: beat.inspect };
