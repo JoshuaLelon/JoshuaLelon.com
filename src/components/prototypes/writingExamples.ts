@@ -1,10 +1,11 @@
 // Each branch supplies the questions, tags, and text available to this small editor.
 export type Kind = "story" | "essay" | "ad";
+export type SummaryParts = readonly { text: string; label: string }[];
 export interface Passage {
   label: string;
   direction?: "rise" | "fall";
   summary: string;
-  summaryParts?: { text: string; label: string }[];
+  summaryVersions?: readonly SummaryParts[];
   formPhrases?: [string, string, string];
   lines: [string, string, string]; // concrete detail, metaphor, simile
 }
@@ -73,7 +74,7 @@ interface Example {
 }
 function passage(
   label: string | { act: "i" | "ii" | "iii"; direction: "rise" | "fall" },
-  summary: string | NonNullable<Passage["summaryParts"]>,
+  summary: string | readonly [SummaryParts, ...SummaryParts[]],
   detail: string,
   metaphor: string,
   simile: string,
@@ -89,8 +90,8 @@ function passage(
     summary:
       typeof summary === "string"
         ? summary
-        : summary.map(part => part.text).join(" "),
-    summaryParts: typeof summary === "string" ? undefined : summary,
+        : summary[0].map(part => part.text).join(" "),
+    summaryVersions: typeof summary === "string" ? undefined : summary,
     formPhrases,
     lines: [detail, metaphor, simile],
   };
@@ -122,14 +123,20 @@ export const examples: Record<Kind, Example> = {
           passage(
             { act: "i", direction: "rise" },
             [
-              {
-                text: "nell thinks everyone has forgotten her last collection",
-                label: "expectation",
-              },
-              {
-                text: "until she hears a letter land.",
-                label: "turning point",
-              },
+              [
+                {
+                  text: "nell thinks everyone has forgotten her last collection",
+                  label: "expectation",
+                },
+                {
+                  text: "until she hears a letter land.",
+                  label: "turning point",
+                },
+              ],
+              [
+                { text: "nell hears the envelope land", label: "sound" },
+                { text: "before she sees it.", label: "sight" },
+              ],
             ],
             "the slot was bolted shut. inside, an envelope hit the tin floor. someone had remembered her last collection.",
             "the sealed postbox cleared its throat. nell grinned. someone had remembered her last collection.",

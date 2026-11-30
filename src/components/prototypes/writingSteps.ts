@@ -6,7 +6,7 @@ import {
   mysteryArc,
   storyFrameworks,
   type Kind,
-  type Passage,
+  type SummaryParts,
 } from "./writingExamples";
 import type { Step } from "./walkthrough";
 import {
@@ -37,7 +37,9 @@ type Question =
   | "narration"
   | "elements";
 type Leaf = `${number}/${string}`;
-type VersionKey = "outline" | `scene/${number}` | `wording/${number}`;
+type SummaryKey = `summary/${number}`;
+type VersionKey =
+  "outline" | SummaryKey | `scene/${number}` | `wording/${number}`;
 type SavedVersions = { choices: readonly number[]; index: number };
 type Scroll =
   | {
@@ -45,6 +47,7 @@ type Scroll =
       direction: "left" | "right" | "up" | "down";
     }
   | { zone: "versions"; branch: VersionKey; direction: "left" | "right" }
+  | { zone: "versions"; branch: SummaryKey; direction: "up" | "down" }
   | { zone: "arrangements"; act: number; direction: "left" | "right" };
 type BranchState = "undrafted" | "open" | "closed";
 type State = {
@@ -89,6 +92,13 @@ function genreChoice(s: State) {
   return choice === genericVersion ? undefined : choice;
 }
 const version = (s: State) => example(s).versions[genreChoice(s) ?? 0];
+function savedVersions(s: State, key: VersionKey): SavedVersions | undefined {
+  const saved = s.versions[key];
+  if (saved || !key.startsWith("summary/")) return saved;
+  const act = Number(key.slice("summary/".length));
+  const summaries = version(s).passages[Math.log2(act)].summaryVersions;
+  return summaries && { choices: summaries.map((_, i) => i), index: 0 };
+}
 // The fact lives in the prose: the premise expands until one line reads as it.
 function factBeats(s: State) {
   if (s.fact === undefined || s.outline === "open") return undefined;
@@ -318,7 +328,17 @@ const tour: Beat[] = [
   {
     features: ["left: restore the previous grouping"],
     scroll: { zone: "arrangements", act: 1, direction: "left" },
-    note: "back at 1/2, one bracket spans the whole sentence again. the writer uses the sparkle beside act iii to grow the ending.",
+    note: "one bracket spans act i again. the writer swipes down over the sentence to try its other saved wording.",
+  },
+  {
+    features: ["down: show the next version"],
+    scroll: { zone: "versions", branch: "summary/1", direction: "down" },
+    note: "version 2/2 opens with the sound of the envelope. the writer swipes up over the same bullet to bring back nell’s original expectation.",
+  },
+  {
+    features: ["up: restore the previous version"],
+    scroll: { zone: "versions", branch: "summary/1", direction: "up" },
+    note: "version 1/2 returns with act i still selected. the writer moves to the sparkle beside act iii to expand the ending.",
   },
   {
     features: ["draft an individual scene"],
@@ -581,7 +601,7 @@ function branchControl(
   } else {
     control.setAttribute("aria-expanded", String(state === "open"));
   }
-  const versions = versionKey && s.versions[versionKey];
+  const versions = versionKey && savedVersions(s, versionKey);
   if (versions && versionKey && versions.choices.length > 1) {
     const current = versions.index + 1;
     const total = versions.choices.length;
@@ -634,7 +654,7 @@ function sentenceAnnotation(copy: HTMLElement, label: HTMLElement) {
   return row;
 }
 function arrangedSummary(
-  parts: NonNullable<Passage["summaryParts"]>,
+  parts: SummaryParts,
   split: boolean,
   control: HTMLElement,
   actLabel: HTMLElement
@@ -863,6 +883,9 @@ function renderDraft(root: HTMLElement, s: State) {
       const wordingKey: VersionKey = `wording/${bit}`;
       const sceneState = s.scenes[i];
       const expanded = sceneState === "open";
+      const summaryKey: SummaryKey = `summary/${bit}`;
+      const summaryParts =
+        !expanded && p.summaryVersions?.[activeChoice(s, summaryKey) ?? 0];
       const item = el("li", "beat");
       item.dataset.act = String(bit);
       item.toggleAttribute(
@@ -878,7 +901,7 @@ function renderDraft(root: HTMLElement, s: State) {
         sceneState,
         String(bit),
         s,
-        sceneKey
+        summaryParts ? summaryKey : sceneKey
       );
       const actBody = el("div", "act-body");
       const actLabel = el("span", "beat-label");
@@ -889,9 +912,9 @@ function renderDraft(root: HTMLElement, s: State) {
         anchor.append(trigger);
         actLabel.append(anchor);
       } else actLabel.textContent = p.label;
-      if (!expanded && p.summaryParts) {
+      if (summaryParts) {
         const summary = arrangedSummary(
-          p.summaryParts,
+          summaryParts,
           s.splitAct === bit,
           control,
           actLabel
@@ -944,7 +967,7 @@ function renderDraft(root: HTMLElement, s: State) {
         }
         scene.append(annotated);
         actBody.append(scene);
-      } else if (!p.summaryParts) {
+      } else if (!summaryParts) {
         const words = el("div", "beat-text");
         words.append(control, ink(p.summary));
         words.toggleAttribute("data-contains-selection", hiddenSelection);
@@ -1129,8 +1152,9 @@ export function writingSteps(root: HTMLElement): Step[] {
     }
     if (beat.scroll?.zone === "versions") {
       const { branch, direction } = beat.scroll;
-      const saved = previous.versions[branch]!;
-      const index = saved.index + (direction === "left" ? -1 : 1);
+      const saved = savedVersions(previous, branch)!;
+      const index =
+        saved.index + (direction === "left" || direction === "up" ? -1 : 1);
       if (index < 0 || index >= saved.choices.length)
         throw new Error(`no saved version ${direction} of ${branch}`);
       slide.versions = { ...slide.versions, [branch]: { ...saved, index } };
@@ -1205,6 +1229,15 @@ export function writingSteps(root: HTMLElement): Step[] {
       async run({ tween }) {
         const gesture = direction > 0 ? beat.scroll : undefined;
         const transition = direction < 0 ? tour[i + 1] : beat;
+        const swap = transition?.scroll;
+        const summarySwipe =
+          swap?.zone === "versions" &&
+          (swap.direction === "down" || swap.direction === "up")
+            ? swap
+            : undefined;
+        const summaryLine =
+          summarySwipe &&
+          `.beat[data-act="${summarySwipe.branch.slice("summary/".length)}"] .arrangement-body .beat-text`;
         const arrangement =
           direction !== 0 && transition?.scroll?.zone === "arrangements"
             ? `.beat[data-act="${transition.scroll.act}"] .arrangement-body`
@@ -1217,8 +1250,9 @@ export function writingSteps(root: HTMLElement): Step[] {
         const foldedScene = `.beat[data-act="${1 << activeAct}"] .scene-prose`;
         if (gesture) {
           const targets = {
-            versions:
-              gesture.zone === "versions"
+            versions: summaryLine
+              ? `${summaryLine} .arrangement-copy`
+              : gesture.zone === "versions"
                 ? `[data-versions="${gesture.branch}"]`
                 : "",
             answers: ".choice-list",
@@ -1319,6 +1353,16 @@ export function writingSteps(root: HTMLElement): Step[] {
             )
           : [];
         const draftFloor = !slide.visible || !slide.kind ? 0 : 0.52;
+        // The saved wording slides past the same bracket on the way out and back.
+        const versionTravel =
+          (summarySwipe?.direction === "down" ? 1 : -1) * direction;
+        const oldLine =
+          summaryLine && page.querySelector<HTMLElement>(summaryLine);
+        const leaveVersion = (p: number) => {
+          if (!oldLine) return;
+          oldLine.style.opacity = String(1 - p);
+          oldLine.style.translate = `0 ${-6 * versionTravel * p}px`;
+        };
         const outgoingLabels = arrangement
           ? parts(`${arrangement} :is(.sentence-label, .arrangement-index)`)
           : [];
@@ -1337,6 +1381,7 @@ export function writingSteps(root: HTMLElement): Step[] {
             term?.style.getPropertyValue("--annotation-opacity") || 1
           );
           await tween(term || scrollingQuestions ? 480 : 200, p => {
+            leaveVersion(p);
             for (const label of outgoingLabels)
               label.style.opacity = String(1 - p);
             if (term) {
@@ -1364,6 +1409,7 @@ export function writingSteps(root: HTMLElement): Step[] {
           if (changing.length)
             revision = await pendingRevision(changing, tween);
           await tween(230, p => {
+            leaveVersion(p);
             const opacity = String(1 - p);
             narration.style.opacity = opacity;
             for (const target of outgoing) target.style.opacity = opacity;
@@ -1400,6 +1446,17 @@ export function writingSteps(root: HTMLElement): Step[] {
             ).map(word => word.getBoundingClientRect())
           : [];
         renderDraft(root, slide);
+        const enterVersion = () => {
+          if (!summaryLine) return;
+          const line = page.querySelector<HTMLElement>(summaryLine)!;
+          const paint = (p: number) => {
+            line.style.opacity = p === 1 ? "" : String(p);
+            line.style.translate =
+              p === 1 ? "" : `0 ${6 * versionTravel * (1 - p) ** 2}px`;
+          };
+          paint(0);
+          return tween(360, paint);
+        };
         const moveWords = () =>
           arrangement && oldWords.length
             ? animateArrangement(
@@ -1448,6 +1505,7 @@ export function writingSteps(root: HTMLElement): Step[] {
             );
             move?.(0);
             await Promise.all([
+              enterVersion(),
               moveWords(),
               moveBrackets(),
               moveFolds(),
@@ -1468,6 +1526,7 @@ export function writingSteps(root: HTMLElement): Step[] {
         } else {
           work.style.opacity = "1";
           await Promise.all([
+            enterVersion(),
             moveWords(),
             moveBrackets(),
             moveFolds(),

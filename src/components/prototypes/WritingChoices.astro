@@ -553,6 +553,9 @@ type Props = WalkthroughPageProps;
   .arrangement-body {
     row-gap: 3px;
   }
+  .arrangement-body:has(.version-count) > .sentence-annotation > .beat-text {
+    padding-inline-start: var(--version-space);
+  }
   .arrangement-copy .draft-words {
     border-radius: 0;
   }
