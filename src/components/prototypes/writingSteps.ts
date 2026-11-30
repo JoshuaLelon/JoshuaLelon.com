@@ -56,7 +56,6 @@ type State = {
   outline: BranchState;
   // The premise's own children: the lines a character fact is read from.
   premiseLines: BranchState;
-  // The editor's next suggestion shows only when the writer is about to follow it.
   suggestNext?: boolean;
   scenes: [BranchState, BranchState, BranchState];
   splitAct?: number;
@@ -370,25 +369,7 @@ const tour: Beat[] = [
     features: ["up: scroll back to the opening"],
     scroll: { zone: "margin", direction: "up" },
     changes: { readingPosition: "opening" },
-    note: "the same opening is still highlighted. the writer follows the editor’s suggestion to work on act ii.",
-  },
-  {
-    features: ["follow the next suggested edit"],
-    action: "global",
-    changes: {
-      selected: 2,
-      leaves: [],
-      question: "viewpoint",
-      suggestNext: false,
-      readingPosition: undefined,
-    },
-    note: "act ii is highlighted. scrolling right in the margin keeps it and adds one nearby sentence about nell’s hope that someone remembered.",
-  },
-  {
-    features: ["extend a selection in the margin"],
-    scroll: { zone: "margin", direction: "right" },
-    changes: { leaves: ["1/2"], scenes: ["open", "undrafted", "closed"] },
-    note: "the writer wants to compare two clues. they use the microphone beneath the draft to describe both passages.",
+    note: "act i is back in view. the writer uses the microphone beneath the draft to select both the bolted slot and the moment the baker moves the tray.",
   },
   {
     features: ["select two clues by voice"],
@@ -397,19 +378,17 @@ const tour: Beat[] = [
     changes: {
       selected: whole,
       leaves: ["1/0", "4/0"],
-      scenes: ["open", "undrafted", "open"],
+      scenes: ["closed", "undrafted", "open"],
       question: "form",
+      suggestNext: false,
+      readingPosition: undefined,
     },
-    note: "the slot is bolted in act i. the baker reveals the hatch in act iii. with both sentences selected, the writer scrolls up between the acts to fold the upper scene.",
+    note: "the baker’s sentence is highlighted. the underline on act i marks the other clue inside. the writer scrolls down between the acts to see it.",
   },
   {
-    features: ["track selections inside folded prose"],
-    scroll: { zone: "essay", direction: "up" },
-    note: "act i’s underlined summary marks the hidden selection. act iii’s sentence is still highlighted. scrolling down in the same gap reopens act i.",
-  },
-  {
+    features: ["reveal the selected sentence in act i"],
     scroll: { zone: "essay", direction: "down" },
-    note: "the same two sentences are highlighted again. the writer opens the “concrete detail” label above “hit the tin floor” to work on that phrase.",
+    note: "both clues are visible. the writer opens the “concrete detail” label above “hit the tin floor” to work on that phrase.",
   },
   {
     section: "misc",
