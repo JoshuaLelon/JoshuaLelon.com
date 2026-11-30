@@ -206,6 +206,17 @@ type Props = WalkthroughPageProps;
     align-content: start;
     padding: 24px 32px;
   }
+  .draft-page[data-scroll-window] {
+    box-sizing: border-box;
+    block-size: clamp(12rem, 28vh, 15rem);
+    overflow-y: auto;
+    overflow-anchor: none;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+  .writing-workbench:has(.draft-page[data-scroll-window]) .selection-margin {
+    grid-row: 1;
+  }
   .draft-page .premise-text,
   .draft-page .beat-text {
     margin: 0;

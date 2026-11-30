@@ -58,6 +58,7 @@ type State = {
   premiseLines: BranchState;
   scenes: [BranchState, BranchState, BranchState];
   splitAct?: number;
+  readingPosition?: "opening" | "ending";
   selected: number;
   versions: Partial<Record<VersionKey, SavedVersions>>;
   question: Question;
@@ -190,7 +191,9 @@ function recommendation(s: State): [Question, number] {
   if (genreChoice(s) == null) return ["lens", whole];
   if (s.outline === "undrafted") return ["premise", whole];
   if (s.fact === undefined) return ["fact", whole];
-  const index = s.scenes.indexOf("undrafted");
+  const index = s.scenes.findIndex(
+    (scene, i) => scene === "undrafted" && !(s.selected & (1 << i))
+  );
   return index < 0 ? ["form", whole] : ["viewpoint", 1 << index];
 }
 // Each slide inherits only from the preceding authored slide.
@@ -345,31 +348,58 @@ const tour: Beat[] = [
     action: "expand/4",
     generated: '.beat[data-act="4"] .scene-prose',
     exit: '.beat[data-act="4"] .act-body > .beat-text',
-    changes: { scenes: ["undrafted", "undrafted", "open"] },
-    note: "the writer wants the moment the baker reveals the hatch. they use the microphone beneath the story to describe it.",
+    changes: {
+      scenes: ["undrafted", "undrafted", "open"],
+      selected: 4,
+      readingPosition: "ending",
+    },
+    note: "nell signs for her last delivery. the writer uses the microphone beneath the story to find the moment the envelope first landed.",
   },
   {
     features: ["select a passage by voice"],
     action: "select-by-voice",
-    spokenSelection: "the part where the baker moves the tray",
-    changes: { selected: whole, leaves: ["4/0"], question: "form" },
-    note: "the sentence where the baker slides the tray aside is selected. the writer follows the editor’s next suggestion to act ii.",
+    spokenSelection: "the opening where nell hears the letter land",
+    changes: {
+      selected: 1,
+      leaves: [],
+      question: "viewpoint",
+      readingPosition: "opening",
+    },
+    note: "act i is highlighted. the writer moves into the left margin and scrolls down to read the ending.",
+  },
+  {
+    features: ["down: scroll through the document"],
+    scroll: { zone: "margin", direction: "down" },
+    changes: { readingPosition: "ending" },
+    note: "nell signs her name at the bottom of the page. act i is still selected above the window. the writer scrolls up in the same margin.",
+  },
+  {
+    features: ["up: scroll back to the opening"],
+    scroll: { zone: "margin", direction: "up" },
+    changes: { readingPosition: "opening" },
+    note: "the same opening is still highlighted. the writer follows the editor’s suggestion to work on act ii.",
   },
   {
     features: ["follow the next suggested edit"],
     action: "global",
-    changes: { selected: 2, leaves: [], question: "viewpoint" },
+    changes: {
+      selected: 2,
+      leaves: [],
+      question: "viewpoint",
+      readingPosition: undefined,
+    },
     note: "act ii is highlighted. scrolling right in the margin keeps it and adds one nearby sentence about nell’s hope that someone remembered.",
   },
   {
     features: ["extend a selection in the margin"],
     scroll: { zone: "margin", direction: "right" },
     changes: { leaves: ["1/2"], scenes: ["open", "undrafted", "open"] },
-    note: "the writer scrolls down in the same margin for a different selection. this time they land on two clues, one in the opening and one in the ending.",
+    note: "the writer wants to compare two clues. they use the microphone beneath the draft to describe both passages.",
   },
   {
-    features: ["switch to a different group of passages"],
-    scroll: { zone: "margin", direction: "down" },
+    features: ["select two clues by voice"],
+    action: "select-by-voice",
+    spokenSelection: "the bolted slot and the baker moving the tray",
     changes: { selected: whole, leaves: ["1/0", "4/0"], question: "form" },
     note: "the slot is bolted in act i. the baker reveals the hatch in act iii. with both sentences selected, the writer scrolls up over the prose to fold the upper scene.",
   },
@@ -777,6 +807,7 @@ function renderDraft(root: HTMLElement, s: State) {
   work.inert = !s.visible;
   const page = work.querySelector<HTMLElement>(".draft-page")!;
   const editingForm = s.question === "form" && !s.leaves.length;
+  page.toggleAttribute("data-scroll-window", !!s.readingPosition);
   page.toggleAttribute(
     "data-selected",
     s.selected === whole && !s.leaves.length
@@ -1445,7 +1476,29 @@ export function writingSteps(root: HTMLElement): Step[] {
               `${arrangement} :is(.arrangement-word, .arrangement-index)`
             ).map(word => word.getBoundingClientRect())
           : [];
-        renderDraft(root, slide);
+        const fromScroll = page.scrollTop;
+        // In the margin the paper moves underneath the pointer, with every
+        // word, label and selection still mounted.
+        const onlyScrolling =
+          direction !== 0 &&
+          swap?.zone === "margin" &&
+          (swap.direction === "up" || swap.direction === "down") &&
+          !!displayed.readingPosition;
+        if (!onlyScrolling) renderDraft(root, slide);
+        const toScroll =
+          slide.readingPosition === "ending"
+            ? Math.max(0, page.scrollHeight - page.clientHeight)
+            : 0;
+        const startScroll =
+          direction && slide.readingPosition ? fromScroll : toScroll;
+        page.scrollTop = startScroll;
+        const movePaper = () =>
+          startScroll !== toScroll
+            ? tween(1050, p => {
+                const t = p * p * (3 - 2 * p);
+                page.scrollTop = startScroll + (toScroll - startScroll) * t;
+              })
+            : undefined;
         const enterVersion = () => {
           if (!summaryLine) return;
           const line = page.querySelector<HTMLElement>(summaryLine)!;
@@ -1505,6 +1558,7 @@ export function writingSteps(root: HTMLElement): Step[] {
             );
             move?.(0);
             await Promise.all([
+              movePaper(),
               enterVersion(),
               moveWords(),
               moveBrackets(),
@@ -1526,6 +1580,7 @@ export function writingSteps(root: HTMLElement): Step[] {
         } else {
           work.style.opacity = "1";
           await Promise.all([
+            movePaper(),
             enterVersion(),
             moveWords(),
             moveBrackets(),

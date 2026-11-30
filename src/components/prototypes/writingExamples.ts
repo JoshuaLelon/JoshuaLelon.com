@@ -157,7 +157,7 @@ export const examples: Record<Kind, Example> = {
           passage(
             { act: "iii", direction: "rise" },
             "the baker shows her the sorting hatch. inside the envelope, every house on her route has signed.",
-            "the baker slid a tray aside and showed her the old sorting hatch. “go on, open it.” inside, in delivery order, was a signature from every house on her route.",
+            "the baker slid a tray aside and showed her the old sorting hatch. “go on, open it.” inside, in delivery order, was a signature from every house on her route. beside number eight, mrs bell had drawn the duck that used to chase nell’s bicycle. the twins at number nine had signed on the wrong line and drawn two arrows back. at the very bottom someone had ruled one more square. the baker took the pencil from behind his ear and laid it across the hatch. nell signed for the last delivery herself.",
             "the hatch behind the bread trays was the postbox’s second mouth. nell opened the envelope. every house on her route had signed.",
             "a square of wall swung open like a cupboard door. “that’s how i posted it,” he said. nell unfolded a goodbye signed by every house on her route.",
             [
