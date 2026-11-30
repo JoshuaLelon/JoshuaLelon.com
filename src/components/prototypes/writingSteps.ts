@@ -261,17 +261,17 @@ const tour: Beat[] = [
     note: "“third-person limited” is in view. the writer moves up to the question and scrolls up to see which other story decisions are available.",
   },
   {
-    features: ["go to a broader question"],
+    features: ["up: go to a broader question"],
     scroll: { zone: "question", direction: "up" },
     note: "“point of view” marks the question the writer came from. scrolling down over the heading returns to it.",
   },
   {
-    features: ["return to a question and its last answer"],
+    features: ["down: return to a question and its last answer"],
     scroll: { zone: "question", direction: "down" },
     note: "“third-person limited” is still in view. this time the writer scrolls right over the question itself to visit a question at the same level.",
   },
   {
-    features: ["move between sibling questions"],
+    features: ["right: move between sibling questions"],
     scroll: { zone: "question", direction: "right" },
     note: "the question now asks about the emotional arc. scrolling up from here opens the same list of story decisions, this time at “emotional arc.”",
   },
@@ -398,10 +398,26 @@ const sections = [
   { section: "editor scrolling", first: 18 },
   { section: "misc", first: 27 },
 ];
-const features = Array.from(firstSlideByFeature, ([feature, slide]) => ({
-  feature,
-  slide,
-}));
+const features: { feature: string; slide: number; planned?: boolean }[] =
+  Array.from(firstSlideByFeature, ([feature, slide]) => ({ feature, slide }));
+// Not built yet: listed without a link until its slide exists.
+features.push({
+  feature: "left: go back to the previous question",
+  slide: 15,
+  planned: true,
+});
+// Question scrolls are listed up, right, down, left, wherever their slides fall.
+const directions = ["up", "right", "down", "left"];
+const firstDirection = Math.min(
+  ...features
+    .filter(({ feature }) => directions.includes(feature.split(":")[0]))
+    .map(({ slide }) => slide)
+);
+const rank = ({ feature, slide }: (typeof features)[number]) => {
+  const direction = directions.indexOf(feature.split(":")[0]);
+  return direction < 0 ? slide : firstDirection + direction / directions.length;
+};
+features.sort((a, b) => rank(a) - rank(b));
 export const writingFeatureIndex = sections.map(({ section, first }, i) => {
   const last = (sections[i + 1]?.first ?? tour.length + 1) - 1;
   return {

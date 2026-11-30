@@ -12,7 +12,7 @@ interface Props extends WalkthroughPageProps {
     section: string;
     first: number;
     last: number;
-    features: { feature: string; slide: number }[];
+    features: { feature: string; slide: number; planned?: boolean }[];
   }[];
 }
 const {
@@ -134,20 +134,24 @@ const prefix = `prototype-${kind}`;
                       {first}–{last}
                     </td>
                   </tr>
-                  {features.map(({ feature, slide: firstSlide }) => (
+                  {features.map(({ feature, slide: firstSlide, planned }) => (
                     <tr>
                       <th scope="row">{feature}</th>
                       <td>
-                        <a
-                          href={prototypePath + firstSlide + "/"}
-                          data-feature-slide={firstSlide}
-                          aria-label={feature + ", slide " + firstSlide}
-                          aria-current={
-                            firstSlide === slide ? "step" : undefined
-                          }
-                        >
-                          {firstSlide}
-                        </a>
+                        {planned ? (
+                          <span class="planned-slide">{firstSlide}</span>
+                        ) : (
+                          <a
+                            href={prototypePath + firstSlide + "/"}
+                            data-feature-slide={firstSlide}
+                            aria-label={feature + ", slide " + firstSlide}
+                            aria-current={
+                              firstSlide === slide ? "step" : undefined
+                            }
+                          >
+                            {firstSlide}
+                          </a>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -362,6 +366,14 @@ const prefix = `prototype-${kind}`;
     color: var(--green);
     text-decoration: underline;
     text-underline-offset: 0.17em;
+    font-variant-numeric: tabular-nums;
+  }
+  .feature-index .planned-slide {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.6rem;
+    min-height: 1.6rem;
+    color: var(--secondary);
     font-variant-numeric: tabular-nums;
   }
   .feature-index tr:has([aria-current="step"]) {
