@@ -8,7 +8,12 @@ interface Props extends WalkthroughPageProps {
   demo?: string;
   demoAlt?: string;
   embeddedExplanations?: boolean;
-  features?: { feature: string; slide: number }[];
+  features?: {
+    section: string;
+    first: number;
+    last: number;
+    features: { feature: string; slide: number }[];
+  }[];
 }
 const {
   kind,
@@ -121,23 +126,33 @@ const prefix = `prototype-${kind}`;
                   </>
                 </tr>
               </thead>
-              <tbody>
-                {features.map(({ feature, slide: firstSlide }) => (
-                  <tr>
-                    <th scope="row">{feature}</th>
+              {features.map(({ section, first, last, features }) => (
+                <tbody>
+                  <tr class="feature-section">
+                    <th scope="rowgroup">{section}</th>
                     <td>
-                      <a
-                        href={prototypePath + firstSlide + "/"}
-                        data-feature-slide={firstSlide}
-                        aria-label={feature + ", slide " + firstSlide}
-                        aria-current={firstSlide === slide ? "step" : undefined}
-                      >
-                        {firstSlide}
-                      </a>
+                      {first}–{last}
                     </td>
                   </tr>
-                ))}
-              </tbody>
+                  {features.map(({ feature, slide: firstSlide }) => (
+                    <tr>
+                      <th scope="row">{feature}</th>
+                      <td>
+                        <a
+                          href={prototypePath + firstSlide + "/"}
+                          data-feature-slide={firstSlide}
+                          aria-label={feature + ", slide " + firstSlide}
+                          aria-current={
+                            firstSlide === slide ? "step" : undefined
+                          }
+                        >
+                          {firstSlide}
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </nav>
         )
@@ -325,6 +340,15 @@ const prefix = `prototype-${kind}`;
   }
   .feature-index tbody th {
     font-weight: normal;
+  }
+  .feature-index .feature-section :is(th, td) {
+    padding-top: 0.75rem;
+    border-bottom: 1px solid var(--edge);
+    color: var(--secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .feature-index tbody:first-of-type .feature-section :is(th, td) {
+    padding-top: 0.4rem;
   }
   .feature-index :is(th, td):last-child {
     text-align: end;

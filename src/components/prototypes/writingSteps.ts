@@ -391,10 +391,26 @@ for (const [index, beat] of tour.entries()) {
       firstSlideByFeature.set(feature, index + 1);
   }
 }
-export const writingFeatureIndex = Array.from(
-  firstSlideByFeature,
-  ([feature, slide]) => ({ feature, slide })
-);
+// A loose first grouping of the tour, by the slide each section starts on.
+const sections = [
+  { section: "basics", first: 1 },
+  { section: "question scrolling", first: 11 },
+  { section: "editor scrolling", first: 18 },
+  { section: "misc", first: 27 },
+];
+const features = Array.from(firstSlideByFeature, ([feature, slide]) => ({
+  feature,
+  slide,
+}));
+export const writingFeatureIndex = sections.map(({ section, first }, i) => {
+  const last = (sections[i + 1]?.first ?? tour.length + 1) - 1;
+  return {
+    section,
+    first,
+    last,
+    features: features.filter(({ slide }) => slide >= first && slide <= last),
+  };
+});
 
 type Choice = [string, string?];
 const alternatives = (...names: string[]): Choice[] =>
