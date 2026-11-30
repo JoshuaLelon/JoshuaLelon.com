@@ -471,6 +471,7 @@ type Props = WalkthroughPageProps;
   /* Grow the gutter at this node only. The icon keeps its column and the
      counter has its own trailing space before either prose or a child marker. */
   :is(.story-body, .act-body, .premise-text, .beat-text, .prose-leaf):has(
+    > .branch-marker > .version-count,
     > .branch-marker > .draft-disclosure > .version-count
   ) {
     padding-inline-start: var(--version-space);
@@ -486,7 +487,17 @@ type Props = WalkthroughPageProps;
   .writing-scene .draft-disclosure:has(> .version-count)::before {
     left: calc(var(--marker-width) / 2);
   }
-  .version-count {
+  .branch-marker:has(> .version-count) > .draft-disclosure {
+    inset-inline-end: var(--version-space);
+  }
+  .writing-scene .branch-marker > button.version-count {
+    position: absolute;
+    inset-inline-end: 3px;
+    bottom: calc(0.68ex - 9px);
+    min-height: 18px;
+    border: 0;
+  }
+  :is(span, button).version-count {
     padding: 1px 3px;
     border-radius: 3px;
     color: var(--secondary);

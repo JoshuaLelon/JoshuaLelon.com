@@ -1,5 +1,27 @@
 // Each branch supplies the questions, tags, and text available to this small editor.
 export type Kind = "story" | "essay" | "ad";
+export const postboxDrafts: readonly {
+  kind: Kind;
+  summary: string;
+  lines?: readonly string[];
+}[] = [
+  {
+    kind: "story",
+    summary:
+      "a village postbox is about to close. the woman collecting its last letter finds her own name on the envelope.",
+    lines: [
+      "at five, nell peeled the collection times off the village postbox. a pale rectangle was all that remained of thirty years of mornings.",
+      "she turned the key. one envelope lay on the iron floor, just out of reach. she had to take off her glove to fish it out.",
+      "there was no stamp. across the front, in a hand she almost recognized, someone had written her name.",
+    ],
+  },
+  {
+    kind: "ad",
+    summary:
+      "nell has carried your letters for thirty years. send her one. drop a thank-you in the village postbox before her last collection at five.",
+  },
+];
+
 export type SummaryParts = readonly { text: string; label: string }[];
 export interface Passage {
   label: string;

@@ -4,6 +4,7 @@ import {
   examples,
   forms,
   mysteryArc,
+  postboxDrafts,
   storyFrameworks,
   type Kind,
   type SummaryParts,
@@ -39,7 +40,7 @@ type Question =
 type Leaf = `${number}/${string}`;
 type SummaryKey = `summary/${number}`;
 type VersionKey =
-  "outline" | SummaryKey | `scene/${number}` | `wording/${number}`;
+  "outline" | "format" | SummaryKey | `scene/${number}` | `wording/${number}`;
 type SavedVersions = { choices: readonly number[]; index: number };
 type Scroll =
   | {
@@ -54,7 +55,7 @@ type State = {
   kind?: Kind;
   fact?: 0 | 1;
   outline: BranchState;
-  // The premise's own children: the lines a character fact is read from.
+  // Whether the current premise has been written out into individual lines.
   premiseLines: BranchState;
   suggestNext?: boolean;
   scenes: [BranchState, BranchState, BranchState];
@@ -101,17 +102,22 @@ function savedVersions(s: State, key: VersionKey): SavedVersions | undefined {
   const summaries = version(s).passages[Math.log2(act)].summaryVersions;
   return summaries && { choices: summaries.map((_, i) => i), index: 0 };
 }
-// The fact lives in the prose: the premise expands until one line reads as it.
-function factBeats(s: State) {
-  if (s.fact === undefined || s.outline === "open") return undefined;
-  return version(s).factBeats?.[example(s).factDecision.answers[s.fact]];
+function formatDraft(s: State) {
+  const index = activeChoice(s, "format");
+  if (index !== undefined && genreChoice(s) == null)
+    return postboxDrafts[index];
 }
-// Labels never overlap: while the premise's lines are open, its genre waits a level up.
+// A character fact is read from the middle line of its own expanded premise.
+function premiseBeats(s: State) {
+  if (s.outline === "open") return undefined;
+  if (s.fact !== undefined)
+    return version(s).factBeats?.[example(s).factDecision.answers[s.fact]];
+  if (s.premiseLines === "open") return formatDraft(s)?.lines;
+}
 const premiseLinesOpen = (s: State) =>
-  Boolean(factBeats(s)) && s.premiseLines === "open";
+  s.premiseLines === "open" && Boolean(premiseBeats(s));
 const genericPremise = {
-  story:
-    "a village postbox is about to close. the woman collecting its last letter finds her own name on the envelope.",
+  story: postboxDrafts[0].summary,
   essay: "when does owning two keys actually give you a backup?",
   ad: "a little tag gives lost keys a way home.",
 };
@@ -229,6 +235,26 @@ const tour: Beat[] = [
     exit: ".blank-sheet",
     generated: ".premise-row",
     changes: { kind: "story", question: "lens" },
+  },
+  {
+    features: ["change the writing type from its label"],
+    action: "type/ad",
+    saveVersion: { branch: "format", choice: 1 },
+    generated: ".premise-row",
+    enter: '[data-versions="format"]',
+  },
+  {
+    features: ["click the version count to switch drafts"],
+    action: "cycle/format",
+    exit: ".premise-row",
+    enter: ".premise-row",
+  },
+  {
+    features: ["click the star to write out the story"],
+    action: "expand/format",
+    changes: { premiseLines: "open" },
+    exit: ".premise-text > .draft-words",
+    generated: ".premise-beat",
   },
   {
     features: ["regeneration + next HLQ"],
@@ -566,21 +592,33 @@ function branchControl(
   } else {
     control.setAttribute("aria-expanded", String(state === "open"));
   }
+  const marker = el("span", "branch-marker");
+  marker.append(control);
   const versions = versionKey && savedVersions(s, versionKey);
   if (versions && versionKey && versions.choices.length > 1) {
     const current = versions.index + 1;
     const total = versions.choices.length;
-    const count = el("span", "version-count", `${current}/${total}`);
-    count.dataset.versions = versionKey;
-    count.setAttribute("aria-hidden", "true");
-    control.append(count);
-    control.setAttribute(
-      "aria-label",
-      `${name}, version ${current} of ${total}`
-    );
+    const value = `${current}/${total}`;
+    if (versionKey === "format") {
+      const count = button(value, "cycle/format");
+      count.className = "version-count";
+      count.dataset.versions = versionKey;
+      count.setAttribute(
+        "aria-label",
+        `switch writing version, ${current} of ${total}`
+      );
+      marker.append(count);
+    } else {
+      const count = el("span", "version-count", value);
+      count.dataset.versions = versionKey;
+      count.setAttribute("aria-hidden", "true");
+      control.append(count);
+      control.setAttribute(
+        "aria-label",
+        `${name}, version ${current} of ${total}`
+      );
+    }
   }
-  const marker = el("span", "branch-marker");
-  marker.append(control);
   return marker;
 }
 
@@ -685,7 +723,7 @@ function withHelp(
 }
 function taxonomyTrigger(
   name: string,
-  action: "genres" | "archetypes" | `act/${number}`
+  action: "types" | "genres" | "archetypes" | `act/${number}`
 ) {
   const trigger = button(name, action);
   trigger.className = "taxonomy-trigger";
@@ -698,23 +736,29 @@ function openTaxonomyMenu(trigger: HTMLElement, s: State, help: HelpTrigger) {
   const menu = el("span", "genre-menu");
   menu.setAttribute("role", "menu");
   const e = example(s);
+  const isType = trigger.dataset.write === "types";
   const isGenre = trigger.dataset.write === "genres";
   const isAct = trigger.dataset.write?.startsWith("act/");
-  menu.setAttribute(
-    "aria-label",
-    isAct ? "emotional direction" : isGenre ? e.lens : e.fact
-  );
-  const choices = isGenre
-    ? lensChoices(s)
-    : isAct
+  let choices: Choice[], title: string;
+  if (isType) {
+    title = "writing type";
+    choices = options({ ...s, question: "kind" })[1].map(([name]) => [
+      name,
+      `type/${name}`,
+    ]);
+  } else if (isGenre) {
+    title = e.lens;
+    choices = lensChoices(s).map(([name, id]) => [name, id && `genre/${id}`]);
+  } else {
+    title = isAct ? "emotional direction" : e.fact;
+    choices = isAct
       ? alternatives("rise", "fall")
       : alternatives(...e.factDecision.answers);
+  }
+  menu.setAttribute("aria-label", title);
   const selected = trigger.dataset.value ?? trigger.textContent;
   for (const [name, action] of choices) {
-    const item = button(
-      name,
-      isGenre && action ? `genre/${action}` : undefined
-    );
+    const item = button(name, action);
     item.setAttribute("role", "menuitemradio");
     item.setAttribute("aria-checked", String(name === selected));
     menu.append(withHelp(item, help(name, helpFor(name)), "choice-item"));
@@ -727,7 +771,8 @@ function openTaxonomyMenu(trigger: HTMLElement, s: State, help: HelpTrigger) {
   tree.append(menu);
   const page = trigger.closest(".draft-page")!.getBoundingClientRect();
   const width = menu.getBoundingClientRect().width;
-  const preferredLeft = isGenre || isAct ? anchor.right - width : anchor.left;
+  const preferredLeft =
+    isType || isGenre || isAct ? anchor.right - width : anchor.left;
   const left = Math.max(
     page.left + 4,
     Math.min(preferredLeft, page.right - width - 4)
@@ -764,7 +809,10 @@ function renderDraft(root: HTMLElement, s: State) {
   const labels = el("span", "document-labels");
   const taxonomy = el("span", "document-type");
   const typeLabel = genreChoice(s) == null ? s.kind : v.label;
-  const trigger = taxonomyTrigger(typeLabel, "genres");
+  const trigger = taxonomyTrigger(
+    typeLabel,
+    genreChoice(s) == null ? "types" : "genres"
+  );
   // Keep the bracket anchored as the genre changes width.
   taxonomy.style.setProperty(
     "--genre-chars",
@@ -772,7 +820,10 @@ function renderDraft(root: HTMLElement, s: State) {
   );
   taxonomy.append(trigger);
   labels.append(taxonomy);
-  const sentence = genreChoice(s) == null ? genericPremise[s.kind] : v.premise;
+  const draft = formatDraft(s);
+  const sentence =
+    draft?.summary ??
+    (genreChoice(s) == null ? genericPremise[s.kind] : v.premise);
   const premise = el("div", "premise-row");
   const storyBody = el("div", "story-body");
   const outlineControl = branchControl(
@@ -782,13 +833,17 @@ function renderDraft(root: HTMLElement, s: State) {
     s,
     "outline"
   );
-  const beats = factBeats(s);
+  const beats = premiseBeats(s);
   const linesOpen = premiseLinesOpen(s);
+  const premiseControl = draft
+    ? branchControl(`${draft.kind} text`, s.premiseLines, "format", s, "format")
+    : beats
+      ? branchControl("premise", s.premiseLines, "premise", s, "outline")
+      : outlineControl;
   if (s.outline === "open") storyBody.append(outlineControl);
   else if (beats && linesOpen) {
-    storyBody.append(branchControl("premise", "open", "premise", s, "outline"));
+    storyBody.append(premiseControl);
     const list = el("ol", "beat-list premise-beats");
-    const answer = e.factDecision.answers[s.fact!];
     beats.forEach((line, i) => {
       const item = el("li", "beat premise-beat");
       const branch = el("div", "beat-branch");
@@ -801,7 +856,8 @@ function renderDraft(root: HTMLElement, s: State) {
       );
       body.append(words);
       // Only the line that describes the character carries the fact's bracket.
-      if (i === 1) {
+      if (i === 1 && s.fact !== undefined) {
+        const answer = e.factDecision.answers[s.fact];
         const scope = el("span", "beat-label");
         const anchor = el("span", "act-menu-anchor");
         const fact = taxonomyTrigger(answer, "archetypes");
@@ -824,18 +880,12 @@ function renderDraft(root: HTMLElement, s: State) {
   } else {
     const summary = el("div", "premise-text");
     // Folded lines keep a chevron; otherwise the premise can grow an outline.
-    summary.append(
-      beats
-        ? branchControl("premise", "closed", "premise", s, "outline")
-        : outlineControl,
-      ink(sentence)
-    );
+    summary.append(premiseControl, ink(sentence));
     storyBody.append(summary);
   }
-  // Labels never overlap: once the premise opens into children, they carry
-  // their own labels and the premise's genre waits until it is folded again.
+  // Unlabelled prose still belongs to the bracket for the whole writing type.
   premise.append(
-    linesOpen || s.outline === "open"
+    (linesOpen && !draft) || s.outline === "open"
       ? storyBody
       : sentenceAnnotation(storyBody, labels)
   );
@@ -1128,6 +1178,18 @@ export function writingSteps(root: HTMLElement): Step[] {
         [branch]: { choices, index: choices.length - 1 },
       };
     }
+    if (beat.action === "cycle/format") {
+      const saved = previous.versions.format!;
+      slide.versions = {
+        ...slide.versions,
+        format: {
+          ...saved,
+          index: (saved.index + 1) % saved.choices.length,
+        },
+      };
+    }
+    const draft = formatDraft(slide);
+    if (draft) slide.kind = draft.kind;
     if (beat.scroll?.zone === "versions") {
       const { branch, direction } = beat.scroll;
       const saved = savedVersions(previous, branch)!;
@@ -1270,9 +1332,10 @@ export function writingSteps(root: HTMLElement): Step[] {
               body.style.opacity = String(1 - p);
             });
         }
-        if (direction > 0 && beat.action?.startsWith("genre/")) {
+        const typeMenu = beat.action?.startsWith("type/");
+        if (direction > 0 && (typeMenu || beat.action?.startsWith("genre/"))) {
           const trigger = page.querySelector<HTMLElement>(
-            '[data-write="genres"]'
+            `[data-write="${typeMenu ? "types" : "genres"}"]`
           )!;
           await animatePress(work, trigger, tween);
           const menu = openTaxonomyMenu(trigger, previous, help.trigger);
