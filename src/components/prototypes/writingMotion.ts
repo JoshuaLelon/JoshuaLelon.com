@@ -357,7 +357,11 @@ export async function aimPointer(
   const pointer = work.querySelector<HTMLElement>(".writing-pointer")!;
   const glyph = pointer.querySelector("svg")!;
   const area = work.getBoundingClientRect();
-  const origin = from?.getBoundingClientRect();
+  // A wrapped bullet can have empty space inside its bounding box. Aim at its first line.
+  const boundsOf = (el: HTMLElement) =>
+    (el.classList.contains("draft-words") && el.getClientRects()[0]) ||
+    el.getBoundingClientRect();
+  const origin = from && boundsOf(from);
   const startX = origin
     ? origin.left + origin.width / 2 - area.left
     : area.width / 2;
@@ -381,7 +385,7 @@ export async function aimPointer(
     tween
   );
 
-  const bounds = target.getBoundingClientRect();
+  const bounds = boundsOf(target);
   const canvas = work.getBoundingClientRect();
   const dx = bounds.left + bounds.width / 2 - canvas.left - startX;
   const dy = bounds.top + bounds.height / 2 - canvas.top - startY;
@@ -399,6 +403,45 @@ export async function aimPointer(
   });
   await tween(150, () => {});
   return pointer;
+}
+
+export async function animateBulletClicks(
+  work: HTMLElement,
+  clicks: readonly { bullet: number; selected: boolean }[],
+  tween: Tween
+) {
+  const page = work.querySelector<HTMLElement>(".draft-page")!;
+  const rows = [...page.querySelectorAll<HTMLElement>(".premise-beat")];
+  if (page.hasAttribute("data-selected")) {
+    for (const row of rows) row.toggleAttribute("data-selected", true);
+    page.removeAttribute("data-selected");
+  }
+  const pointer = work.querySelector<HTMLElement>(".writing-pointer")!;
+  const glyph = pointer.querySelector("svg")!;
+  let previous: HTMLElement | undefined;
+  for (const { bullet, selected } of clicks) {
+    const row = rows[bullet - 1];
+    const words = row.querySelector<HTMLElement>(".draft-words")!;
+    if (words !== previous) await aimPointer(work, words, tween, previous);
+    previous = words;
+    row.style.setProperty("--selection-amount", selected ? "0%" : "100%");
+    row.setAttribute("data-selected", "");
+    await tween(240, p => {
+      glyph.style.scale = String(1 - 0.15 * Math.sin(Math.PI * p));
+      const amount = smooth(p);
+      row.style.setProperty(
+        "--selection-amount",
+        `${100 * (selected ? amount : 1 - amount)}%`
+      );
+    });
+    row.toggleAttribute("data-selected", selected);
+    row.style.removeProperty("--selection-amount");
+    await tween(500, () => {});
+  }
+  await tween(150, p => {
+    pointer.style.opacity = String(1 - smooth(p));
+  });
+  pointer.hidden = true;
 }
 
 // Browsing previews a choice without pressing it or generating text.

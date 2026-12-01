@@ -12,6 +12,7 @@ import {
 import type { Step } from "./walkthrough";
 import {
   animatePress,
+  animateBulletClicks,
   scrollCue,
   centerChoice,
   aimPointer,
@@ -57,6 +58,7 @@ type State = {
   outline: BranchState;
   // Whether the current premise has been written out into individual lines.
   premiseLines: BranchState;
+  selectedPremiseBullets?: number[];
   suggestNext?: boolean;
   scenes: [BranchState, BranchState, BranchState];
   splitAct?: number;
@@ -175,6 +177,8 @@ function questionNeighbors(
   };
 }
 function scope(s: State, explicitMask?: number) {
+  if (explicitMask === undefined && s.selectedPremiseBullets)
+    return s.selectedPremiseBullets.map(n => `bullet ${n}`).join(" and ");
   const mask = explicitMask ?? s.selected;
   if (s.leaves.length && explicitMask === undefined) {
     const passages = version(s).passages;
@@ -208,6 +212,7 @@ type Beat = {
   section?: string;
   features?: string[];
   action?: string;
+  clickBullets?: number[];
   spokenSelection?: string;
   saveVersion?: { branch: VersionKey; choice: number };
   scroll?: Scroll;
@@ -257,6 +262,10 @@ const tour: Beat[] = [
     generated: ".premise-beat",
   },
   {
+    features: ["click a bullet to toggle its selection"],
+    clickBullets: [2, 3, 2, 2],
+  },
+  {
     features: [
       "regeneration + next HLQ (now that we are changing from story to ghost story here, now is the part where we show the diff + percolate up + percolate down action i think? also to think about: selection stuff beforehand? i.e. perhaps showing selection stuff, then showing changing one sub bullet so we can percolate it up and percolate it down and also show off the diffing?)",
     ],
@@ -264,7 +273,7 @@ const tour: Beat[] = [
     generated: ".premise-row",
     saveVersion: { branch: "outline", choice: 1 },
     enter: '[data-versions="outline"]',
-    changes: { question: "premise" },
+    changes: { question: "premise", selectedPremiseBullets: undefined },
   },
   {
     features: ["Q&A tooltips w/ definitions + examples"],
@@ -793,7 +802,7 @@ function renderDraft(root: HTMLElement, s: State) {
   page.style.removeProperty("--expanded-act-height");
   page.toggleAttribute(
     "data-selected",
-    s.selected === whole && !s.leaves.length
+    s.selected === whole && !s.leaves.length && !s.selectedPremiseBullets
   );
   page.setAttribute("role", "region");
   page.setAttribute(
@@ -848,6 +857,10 @@ function renderDraft(root: HTMLElement, s: State) {
     const list = el("ol", "beat-list premise-beats");
     beats.forEach((line, i) => {
       const item = el("li", "beat premise-beat");
+      item.toggleAttribute(
+        "data-selected",
+        s.selectedPremiseBullets?.includes(i + 1) ?? false
+      );
       const branch = el("div", "beat-branch");
       const body = el("div", "act-body");
       const words = el("div", "beat-text");
@@ -1167,6 +1180,16 @@ export function writingSteps(root: HTMLElement): Step[] {
   return tour.map((beat, i) => {
     const previous = state;
     const slide = { ...state, ...beat.changes };
+    const clicks = beat.clickBullets?.map(bullet => {
+      const current =
+        slide.selectedPremiseBullets ??
+        premiseBeats(previous)!.map((_, i) => i + 1);
+      const selected = !current.includes(bullet);
+      slide.selectedPremiseBullets = selected
+        ? [...current, bullet]
+        : current.filter(n => n !== bullet);
+      return { bullet, selected };
+    });
     if (beat.saveVersion) {
       const { branch, choice } = beat.saveVersion;
       // Each branch already has its original prose when the writer tries
@@ -1271,6 +1294,8 @@ export function writingSteps(root: HTMLElement): Step[] {
         current = i;
       },
       async run({ tween }) {
+        if (direction > 0 && clicks)
+          await animateBulletClicks(work, clicks, tween);
         const gesture = direction > 0 ? beat.scroll : undefined;
         const transition = direction < 0 ? tour[i + 1] : beat;
         const swap = transition?.scroll;
